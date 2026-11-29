@@ -35,10 +35,10 @@ jobs:
       - name: Resolve and validate Supabase frontend env
         id: supabase_env
         env:
-          RAW_URL: ${{ vars.VITE_SUPABASE_URL }}
-          RAW_ANON: ${{ vars.VITE_SUPABASE_ANON_KEY }}
-          RAW_API: ${{ vars.VITE_API_BASE_URL }}
-          PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          RAW_URL: ${{ vars.VITE_SUPABASE_URL || secrets.VITE_SUPABASE_URL }}
+          RAW_ANON: ${{ vars.VITE_SUPABASE_ANON_KEY || secrets.VITE_SUPABASE_ANON_KEY }}
+          RAW_API: ${{ vars.VITE_API_BASE_URL || secrets.VITE_API_BASE_URL }}
+          PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF || vars.SUPABASE_PROJECT_REF }}
         run: |
           RESOLVED_URL="$RAW_URL"
           if [ -z "$RESOLVED_URL" ] || echo "$RESOLVED_URL" | grep -qE '<|your-project-ref'; then
@@ -46,6 +46,11 @@ jobs:
               RESOLVED_URL="https://${PROJECT_REF}.supabase.co"
               echo "::notice::VITE_SUPABASE_URL belum valid; otomatis memakai https://${PROJECT_REF}.supabase.co"
             fi
+          fi
+
+          if [ -z "$RESOLVED_URL" ]; then
+            echo "::error::VITE_SUPABASE_URL (atau SUPABASE_PROJECT_REF) belum diisi di GitHub Actions Variables/Secrets."
+            exit 1
           fi
 
           RESOLVED_API="$RAW_API"
@@ -57,7 +62,7 @@ jobs:
           fi
 
           if [ -z "$RAW_ANON" ] || echo "$RAW_ANON" | grep -qE '<|your-'; then
-            echo "::error::Variable VITE_SUPABASE_ANON_KEY belum diisi dengan key asli (masih kosong atau masih berisi placeholder). Salin anon public key dari Supabase -> Project Settings -> API Keys ke GitHub Actions Variables."
+            echo "::error::VITE_SUPABASE_ANON_KEY belum diisi dengan key asli (masih kosong atau berisi placeholder). Salin anon public key dari Supabase -> Project Settings -> API Keys ke GitHub Actions Variables atau Secrets."
             exit 1
           fi
 

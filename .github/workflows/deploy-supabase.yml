@@ -53,12 +53,12 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_YES: 'true'
         run: |
           if [ -n "$SUPABASE_DB_PASSWORD" ]; then
-            supabase link --project-ref "$SUPABASE_PROJECT_REF"
-            supabase db push --remote --yes
+            supabase db push --remote="$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" --yes
           else
-            echo "::notice::SUPABASE_DB_PASSWORD belum diisi, langkah 'supabase db push' dilewati. Pastikan Anda sudah menjalankan supabase/migrations/001_initial_schema.sql di SQL Editor Supabase (atau tambahkan SUPABASE_DB_PASSWORD di GitHub Secrets)."
+            echo "::notice::SUPABASE_DB_PASSWORD belum diisi, langkah 'supabase db push' dilewati. Pastikan Anda sudah menjalankan seluruh file di supabase/migrations/ di SQL Editor Supabase (atau tambahkan SUPABASE_DB_PASSWORD di GitHub Secrets)."
           fi
 
       - name: Configure Edge Function secrets
@@ -66,6 +66,7 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          SUPABASE_YES: 'true'
           EXAMFLOW_QR_SECRET: ${{ secrets.EXAMFLOW_QR_SECRET }}
           EXAMBRO_STRICT_HEADER: ${{ secrets.EXAMBRO_STRICT_HEADER || vars.EXAMBRO_STRICT_HEADER }}
           EXAMBRO_CLIENT_KEY: ${{ secrets.EXAMBRO_CLIENT_KEY }}
@@ -88,7 +89,7 @@ jobs:
           fi
 
           if [ ${#SECRET_ARGS[@]} -gt 0 ]; then
-            supabase secrets set --yes --project-ref "$SUPABASE_PROJECT_REF" "${SECRET_ARGS[@]}"
+            supabase secrets set --yes --remote="$SUPABASE_PROJECT_REF" "${SECRET_ARGS[@]}"
           else
             echo "::notice::Tidak ada secret tambahan yang diset pada langkah ini."
           fi
@@ -98,8 +99,9 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+          SUPABASE_YES: 'true'
         run: |
-          supabase functions deploy api --yes --no-verify-jwt --project-ref "$SUPABASE_PROJECT_REF"
+          supabase functions deploy api --yes --no-verify-jwt --remote="$SUPABASE_PROJECT_REF"
           {
             echo "### Supabase Backend Deployed"
             echo ""
