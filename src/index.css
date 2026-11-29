@@ -63,30 +63,23 @@
     margin: 8mm;
   }
 
-  body.printing-cards * {
-    visibility: hidden !important;
+  body.printing-cards #root {
+    display: none !important;
   }
 
-  body.printing-cards #printable-student-cards,
-  body.printing-cards #printable-student-cards * {
-    visibility: visible !important;
-  }
-
-  body.printing-cards #printable-student-cards {
-    position: absolute !important;
-    inset: 0 !important;
-    width: 100% !important;
-    padding: 0 !important;
-    margin: 0 !important;
-    background: #ffffff !important;
-    overflow: visible !important;
+  body.printing-cards #printable-cards-portal {
     display: block !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
   }
 
   body.printing-cards .print-card-page {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 3.5mm !important;
+    column-gap: 4.5mm !important;
+    row-gap: 10mm !important;
     align-content: start !important;
     padding: 0 !important;
     margin: 0 !important;
@@ -97,6 +90,12 @@
     page-break-after: always;
   }
 
+  body.printing-cards .print-card-page.print-card-page--full {
+    height: 274mm !important;
+    align-content: space-between !important;
+    row-gap: 4mm !important;
+  }
+
   body.printing-cards .print-card-page:last-child {
     break-after: auto;
     page-break-after: auto;
@@ -104,7 +103,6 @@
 
   body.printing-cards .print-card-item {
     height: auto !important;
-    min-height: 47mm !important;
     padding: 2.8mm 3.5mm !important;
     break-inside: avoid;
     page-break-inside: avoid;

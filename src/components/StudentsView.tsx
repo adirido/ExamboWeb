@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   KeyRound,
   Plus,
@@ -464,8 +465,9 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       window.removeEventListener('afterprint', cleanup);
     };
     window.addEventListener('afterprint', cleanup);
-    window.print();
-    setTimeout(cleanup, 1200);
+    requestAnimationFrame(() => {
+      window.print();
+    });
   }
 
   function openImportModal() {
@@ -1826,7 +1828,9 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 {studentCardPages.map((pageCards, pageIdx) => (
                   <div
                     key={pageIdx}
-                    className="print-card-page bg-white p-4 rounded-xl border border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-3.5"
+                    className={`print-card-page bg-white p-4 rounded-xl border border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-3.5 ${
+                      pageCards.length >= 9 ? 'print-card-page--full' : ''
+                    }`}
                   >
                     {pageCards.map((st) => (
                       <div
@@ -1874,6 +1878,62 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               </div>
             </div>
           </div>
+          {typeof document !== 'undefined' &&
+            createPortal(
+              <div id="printable-cards-portal" className="hidden">
+                {studentCardPages.map((pageCards, pageIdx) => (
+                  <div
+                    key={pageIdx}
+                    className={`print-card-page ${
+                      pageCards.length >= 9 ? 'print-card-page--full' : ''
+                    }`}
+                  >
+                    {pageCards.map((st) => (
+                      <div
+                        key={st.id}
+                        className="print-card-item border border-slate-300 rounded-lg p-3 bg-white flex flex-col gap-2"
+                      >
+                        <div className="border-b border-slate-200 pb-1.5 flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="text-[9px] font-bold uppercase tracking-wider text-blue-700">
+                              ExamFlow Pro
+                            </div>
+                            <div className="text-[11px] font-bold text-slate-900 leading-snug break-words">
+                              {printCardHeader.trim() || 'Kartu Peserta Ujian Semester'}
+                            </div>
+                          </div>
+                          <span className="text-[10px] font-mono font-bold text-slate-800 border border-slate-300 px-1.5 py-0.5 rounded shrink-0">
+                            Kelas {st.class_name}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-1.5 text-xs">
+                          <div className="col-span-2">
+                            <div className="text-[9px] text-slate-500">Nama Peserta</div>
+                            <div className="font-bold text-slate-900 text-xs leading-snug break-words">{st.name}</div>
+                          </div>
+                          <div>
+                            <div className="text-[9px] text-slate-500">NIS / No. Ujian</div>
+                            <div className="font-mono font-bold text-slate-900 tabular-nums text-xs">{st.nis}</div>
+                          </div>
+                          <div>
+                            <div className="text-[9px] text-slate-500">PIN Semester</div>
+                            <div className="font-mono font-bold text-blue-700 tracking-wider tabular-nums text-xs">
+                              {printShowPin ? st.semester_pin || '—' : '••••••'}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="pt-1 border-t border-dashed border-slate-200 text-[9px] text-slate-500 leading-snug">
+                          Gunakan NIS &amp; PIN di atas untuk masuk melalui aplikasi Exambro atau Portal Ujian Siswa.
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>,
+              document.body
+            )}
         </div>
       )}
     </div>
