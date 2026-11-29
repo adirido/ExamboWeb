@@ -414,7 +414,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+      <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-4">
         <div className="min-w-0">
           <h2 className="font-display text-lg font-bold text-slate-900">Bank Soal Paket Ujian</h2>
           <p className="text-xs text-slate-500 mt-1">
@@ -422,54 +422,58 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0">
-          <select
-            aria-label="Pilih Paket Ujian"
-            value={activePkgId || ''}
-            onChange={(e) => onSelectPackage(Number(e.target.value))}
-            className="w-full sm:w-64 px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-800 truncate shrink-0"
-          >
-            {editablePackages.length === 0 ? (
-              <option value="">Tidak ada paket Bank Soal</option>
-            ) : (
-              editablePackages.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.title} ({p.class_name})
-                </option>
-              ))
-            )}
-          </select>
+        <div className="flex flex-wrap xl:flex-nowrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 flex-1 min-w-0">
+            <select
+              aria-label="Pilih Paket Ujian"
+              value={activePkgId || ''}
+              onChange={(e) => onSelectPackage(Number(e.target.value))}
+              className="w-full sm:flex-1 sm:min-w-[220px] sm:max-w-[380px] px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-800 truncate"
+            >
+              {editablePackages.length === 0 ? (
+                <option value="">Tidak ada paket Bank Soal</option>
+              ) : (
+                editablePackages.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.title} ({p.class_name})
+                  </option>
+                ))
+              )}
+            </select>
+          </div>
 
-          <button
-            type="button"
-            disabled={!canCreatePackage}
-            onClick={openNewPackageModal}
-            title={!canCreatePackage ? 'Hubungi Admin Sekolah untuk menetapkan penugasan mengajar Anda' : undefined}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-800 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <FolderPlus className="w-4 h-4 text-blue-700" aria-hidden="true" />
-            + Paket Baru
-          </button>
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              disabled={!canCreatePackage}
+              onClick={openNewPackageModal}
+              title={!canCreatePackage ? 'Hubungi Admin Sekolah untuk menetapkan penugasan mengajar Anda' : undefined}
+              className="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-semibold text-slate-800 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <FolderPlus className="w-3.5 h-3.5 text-blue-700" aria-hidden="true" />
+              + Paket Baru
+            </button>
 
-          <button
-            type="button"
-            disabled={!activePkgId}
-            onClick={openImportModal}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-800 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Upload className="w-4 h-4 text-blue-700" aria-hidden="true" />
-            Import Soal
-          </button>
+            <button
+              type="button"
+              disabled={!activePkgId}
+              onClick={openImportModal}
+              className="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-semibold text-slate-800 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Upload className="w-3.5 h-3.5 text-blue-700" aria-hidden="true" />
+              Import Soal
+            </button>
 
-          <button
-            type="button"
-            disabled={!activePkgId}
-            onClick={openNewModal}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            + Tambah Soal
-          </button>
+            <button
+              type="button"
+              disabled={!activePkgId}
+              onClick={openNewModal}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+              + Tambah Soal
+            </button>
+          </div>
         </div>
       </div>
 

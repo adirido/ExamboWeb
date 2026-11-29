@@ -284,7 +284,7 @@ export const GradeRecapView: React.FC<GradeRecapViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Header & Package Selector */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+      <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-4">
         <div className="min-w-0">
           <h2 className="font-display text-lg font-bold text-slate-900">
             {isProctorOnly ? 'Status Penyelesaian Peserta Ujian' : 'Rekap Nilai, Analitik & Lembar Jawaban'}
@@ -296,27 +296,29 @@ export const GradeRecapView: React.FC<GradeRecapViewProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0">
-          <select
-            aria-label="Pilih Paket Ujian Rekap"
-            value={activePkgId || ''}
-            onChange={(e) => onSelectPackage(Number(e.target.value))}
-            className="w-full sm:w-60 px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-800 truncate shrink-0"
-          >
-            {packages.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.title} ({p.class_name})
-              </option>
-            ))}
-          </select>
+        <div className="flex flex-wrap xl:flex-nowrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 flex-1 min-w-0">
+            <select
+              aria-label="Pilih Paket Ujian Rekap"
+              value={activePkgId || ''}
+              onChange={(e) => onSelectPackage(Number(e.target.value))}
+              className="w-full sm:flex-1 sm:min-w-[220px] sm:max-w-[380px] px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-800 truncate"
+            >
+              {packages.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.title} ({p.class_name})
+                </option>
+              ))}
+            </select>
+          </div>
 
           {!isProctorOnly && (
-            <>
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 disabled={!activePkgId || records.length === 0 || subTab !== 'scores'}
                 onClick={handleDownloadRecapPdf}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-800 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-semibold text-slate-800 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
                 title="Unduh file PDF rekap nilai ukuran kertas A4"
               >
                 <FileDown className="w-3.5 h-3.5 text-blue-700" aria-hidden="true" />
@@ -327,7 +329,7 @@ export const GradeRecapView: React.FC<GradeRecapViewProps> = ({
                 type="button"
                 disabled={!activePkgId || records.length === 0 || subTab !== 'scores'}
                 onClick={handlePrintRecap}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
                 title="Cetak daftar nilai ukuran A4"
               >
                 <Printer className="w-3.5 h-3.5" aria-hidden="true" />
@@ -338,12 +340,12 @@ export const GradeRecapView: React.FC<GradeRecapViewProps> = ({
                 type="button"
                 disabled={!activePkgId || downloading}
                 onClick={handleExportCsv}
-                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <Download className="w-4 h-4" aria-hidden="true" />
+                <Download className="w-3.5 h-3.5" aria-hidden="true" />
                 {downloading ? 'Mengunduh...' : 'Unduh CSV'}
               </button>
-            </>
+            </div>
           )}
         </div>
       </div>
