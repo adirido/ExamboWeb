@@ -85,9 +85,9 @@
 
   body.printing-cards .print-card-page {
     display: grid !important;
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-    grid-auto-rows: 86mm !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 3.5mm !important;
+    align-content: start !important;
     padding: 0 !important;
     margin: 0 !important;
     border: none !important;
@@ -103,8 +103,9 @@
   }
 
   body.printing-cards .print-card-item {
-    height: 86mm !important;
-    padding: 3mm 3.5mm !important;
+    height: auto !important;
+    min-height: 47mm !important;
+    padding: 2.8mm 3.5mm !important;
     break-inside: avoid;
     page-break-inside: avoid;
   }

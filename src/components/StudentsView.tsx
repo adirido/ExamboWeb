@@ -597,8 +597,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   const bulkTargetLabel = selectedClassObj ? `Kelas ${selectedClassObj.name}` : 'Semua Kelas';
 
   const studentCardPages: StudentRecord[][] = [];
-  for (let i = 0; i < filteredStudents.length; i += 9) {
-    studentCardPages.push(filteredStudents.slice(i, i + 9));
+  for (let i = 0; i < filteredStudents.length; i += 10) {
+    studentCardPages.push(filteredStudents.slice(i, i + 10));
   }
 
   return (
@@ -1778,7 +1778,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   Cetak Kartu Peserta Ujian ({filteredStudents.length} Siswa · {studentCardPages.length} Halaman)
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Tata letak otomatis 9 kartu per halaman A4 (3 kolom × 3 baris), sehingga kartu ke-10 dimulai di halaman berikutnya. Gunakan dialog Cetak / Simpan PDF browser.
+                  Tata letak otomatis 10 kartu per halaman A4 (2 kolom × 5 baris), sehingga kartu ke-11 dimulai di halaman berikutnya. Gunakan dialog Cetak / Simpan PDF browser.
                 </p>
               </div>
               <button
@@ -1826,19 +1826,19 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 {studentCardPages.map((pageCards, pageIdx) => (
                   <div
                     key={pageIdx}
-                    className="print-card-page bg-white p-4 rounded-xl border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
+                    className="print-card-page bg-white p-4 rounded-xl border border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-3.5"
                   >
                     {pageCards.map((st) => (
                       <div
                         key={st.id}
-                        className="print-card-item border border-slate-300 rounded-lg p-3 bg-white flex flex-col justify-between gap-2"
+                        className="print-card-item border border-slate-300 rounded-lg p-3 bg-white flex flex-col gap-2"
                       >
-                        <div className="border-b border-slate-200 pb-1.5 flex items-center justify-between gap-2">
+                        <div className="border-b border-slate-200 pb-1.5 flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <div className="text-[9px] font-bold uppercase tracking-wider text-blue-700">
                               ExamFlow Pro
                             </div>
-                            <div className="text-[11px] font-bold text-slate-900 leading-tight truncate">
+                            <div className="text-[11px] font-bold text-slate-900 leading-snug break-words">
                               {printCardHeader.trim() || 'Kartu Peserta Ujian Semester'}
                             </div>
                           </div>
@@ -1850,7 +1850,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                         <div className="grid grid-cols-2 gap-1.5 text-xs">
                           <div className="col-span-2">
                             <div className="text-[9px] text-slate-500">Nama Peserta</div>
-                            <div className="font-bold text-slate-900 truncate text-xs">{st.name}</div>
+                            <div className="font-bold text-slate-900 text-xs leading-snug break-words">{st.name}</div>
                           </div>
                           <div>
                             <div className="text-[9px] text-slate-500">NIS / No. Ujian</div>
