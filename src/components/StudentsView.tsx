@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   KeyRound,
-  Plus,
   Search,
   X,
   Copy,
@@ -96,7 +95,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   const [hasLoaded, setHasLoaded] = useState(false);
   const [showPins, setShowPins] = useState(true);
   const [copiedRowId, setCopiedRowId] = useState<number | null>(null);
-  const [showAddModal, setShowAddModal] = useState(false);
+  const [showStudentModal, setShowStudentModal] = useState(false);
+  const [studentModalMode, setStudentModalMode] = useState<'single' | 'import'>('single');
   const [revealedPin, setRevealedPin] = useState<{
     nis: string;
     name: string;
@@ -118,8 +118,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   const [updatingPin, setUpdatingPin] = useState(false);
   const [pinModalError, setPinModalError] = useState<string | null>(null);
 
-  // Import students modal state
-  const [showImportModal, setShowImportModal] = useState(false);
+  // Import students tab state
   const [importModalTab, setImportModalTab] = useState<'input' | 'result'>('input');
   const [importText, setImportText] = useState('');
   const [importFileName, setImportFileName] = useState<string | null>(null);
@@ -172,8 +171,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
 
   useEffect(() => {
     const anyModalOpen =
-      showImportModal ||
-      showAddModal ||
+      showStudentModal ||
       Boolean(pinTargetStudent) ||
       Boolean(revealedPin) ||
       Boolean(editTargetStudent) ||
@@ -184,12 +182,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (importing || saving || updatingPin || savingEdit || deletingStudentId !== null || bulkPinRunning) return;
-        if (showImportModal) {
-          setShowImportModal(false);
-          return;
-        }
-        if (showAddModal) {
-          setShowAddModal(false);
+        if (showStudentModal) {
+          setShowStudentModal(false);
           return;
         }
         if (pinTargetStudent) {
@@ -220,8 +214,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
-    showImportModal,
-    showAddModal,
+    showStudentModal,
     pinTargetStudent,
     revealedPin,
     editTargetStudent,
@@ -321,7 +314,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
         classId,
         ...(isAdmin && customPin.trim() ? { customPin: customPin.trim() } : {}),
       });
-      setShowAddModal(false);
+      setShowStudentModal(false);
       setNis('');
       setName('');
       setCustomPin('');
@@ -470,12 +463,13 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     });
   }
 
-  function openImportModal() {
+  function openStudentModal(mode: 'single' | 'import' = 'single') {
     setImportError(null);
     setImportResult(null);
     setImportFileName(null);
     setImportModalTab('input');
-    setShowImportModal(true);
+    setStudentModalMode(mode);
+    setShowStudentModal(true);
   }
 
   function handleLoadSample() {
@@ -615,16 +609,16 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-slate-100">
-          <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0">
-            <div className="relative w-full sm:w-56">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+        <div className="flex flex-wrap xl:flex-nowrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 flex-1 min-w-0">
+            <div className="relative w-full sm:flex-1 sm:min-w-[140px] sm:max-w-[188px]">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari NIS atau nama..."
-                className="w-full pl-8 pr-7 py-2 text-xs bg-white border border-slate-300 rounded-lg"
+                className="w-full pl-8 pr-6 py-2 text-xs bg-white border border-slate-300 rounded-lg"
               />
               {searchQuery && (
                 <button
@@ -642,7 +636,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               aria-label="Filter Kelas Siswa"
               value={selectedClassId}
               onChange={(e) => setSelectedClassId(e.target.value)}
-              className="w-full sm:w-40 px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-700 truncate"
+              className="w-full sm:w-32 shrink-0 px-2.5 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-700 truncate"
             >
               <option value="ALL">{isAdmin ? 'Semua Kelas' : 'Semua Kelas Saya'}</option>
               {classes.map((c) => (
@@ -653,22 +647,22 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             </select>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => setShowPins((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
-              title={showPins ? 'Sembunyikan PIN di layar' : 'Tampilkan PIN di layar'}
+              className="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
+              title={showPins ? 'Tutup PIN di layar' : 'Lihat PIN di layar'}
             >
               {showPins ? <EyeOff className="w-3.5 h-3.5 text-slate-600" /> : <Eye className="w-3.5 h-3.5 text-blue-700" />}
-              {showPins ? 'Sembunyikan PIN' : 'Tampilkan PIN'}
+              {showPins ? 'Tutup PIN' : 'Lihat PIN'}
             </button>
 
             <button
               type="button"
               disabled={filteredStudents.length === 0}
               onClick={() => setShowPrintModal(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
               title="Cetak Kartu Peserta Ujian sesuai filter saat ini"
             >
               <Printer className="w-3.5 h-3.5 text-slate-700" aria-hidden="true" />
@@ -681,7 +675,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 disabled={students.length === 0 || bulkPinRunning}
                 onClick={openBulkPinModal}
                 title={`Generate PIN Semester baru secara massal untuk ${bulkTargetLabel}`}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
                 Generate PIN Massal
@@ -691,23 +685,11 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             <button
               type="button"
               disabled={!hasAssignedClasses}
-              onClick={openImportModal}
-              title={!hasAssignedClasses ? 'Hubungi Admin Sekolah untuk menetapkan kelas mengajar Anda' : undefined}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+              onClick={() => openStudentModal('single')}
+              title={!hasAssignedClasses ? 'Hubungi Admin Sekolah untuk menetapkan kelas mengajar Anda' : 'Tambah satu siswa atau impor massal'}
+              className="inline-flex items-center px-3 py-2 text-xs font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Upload className="w-3.5 h-3.5 text-blue-700" aria-hidden="true" />
-              Import Siswa
-            </button>
-
-            <button
-              type="button"
-              disabled={!hasAssignedClasses}
-              onClick={() => setShowAddModal(true)}
-              title={!hasAssignedClasses ? 'Hubungi Admin Sekolah untuk menetapkan kelas mengajar Anda' : undefined}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Tambah Siswa
+              Tambah/Import Siswa
             </button>
           </div>
         </div>
@@ -842,76 +824,176 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
         </div>
       </div>
 
-      {/* Import Data Siswa Modal */}
-      {showImportModal && (
+      {/* Unified Tambah / Import Siswa Tabbed Modal */}
+      {showStudentModal && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Import Data Siswa"
+          aria-label="Tambah atau Import Siswa"
           className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
           onMouseDown={(e) => {
-            if (e.target === e.currentTarget && !importing && !importText.trim()) {
-              setShowImportModal(false);
+            if (
+              e.target === e.currentTarget &&
+              !importing &&
+              !saving &&
+              !importText.trim() &&
+              !nis.trim() &&
+              !name.trim() &&
+              !customPin.trim()
+            ) {
+              setShowStudentModal(false);
             }
           }}
         >
-          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-3xl h-[84vh] max-h-[720px] min-h-[520px] flex flex-col overflow-hidden">
+          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-3xl max-h-[86vh] flex flex-col overflow-hidden shadow-xl">
             {/* Modal Header */}
             <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4 shrink-0">
               <div className="min-w-0">
-                <h3 className="font-display text-lg font-bold text-slate-900 truncate">Import Data Siswa</h3>
+                <h3 className="font-display text-lg font-bold text-slate-900 truncate">
+                  Tambah / Import Siswa
+                </h3>
                 <p className="text-xs text-slate-500 mt-0.5 truncate">
-                  {isAdmin
-                    ? 'Tambahkan atau perbarui daftar siswa secara massal dari Excel, CSV, atau teks terstruktur.'
-                    : 'Tambahkan daftar siswa (NIS, Nama, Kelas) secara massal; PIN awal dibuat otomatis oleh server.'}
+                  {studentModalMode === 'single'
+                    ? isAdmin
+                      ? 'Tambahkan satu siswa baru beserta opsi PIN Semester khusus.'
+                      : 'Tambahkan satu siswa baru (PIN awal dibuat otomatis oleh server).'
+                    : isAdmin
+                      ? 'Tambahkan atau perbarui daftar siswa secara massal dari Excel, CSV, atau teks terstruktur.'
+                      : 'Tambahkan daftar siswa (NIS, Nama, Kelas) secara massal; PIN awal dibuat otomatis oleh server.'}
                 </p>
               </div>
               <button
                 type="button"
-                disabled={importing}
-                onClick={() => setShowImportModal(false)}
+                disabled={importing || saving}
+                onClick={() => setShowStudentModal(false)}
                 className="text-slate-400 hover:text-slate-700 disabled:opacity-50 shrink-0 cursor-pointer"
-                aria-label="Tutup modal import"
+                aria-label="Tutup modal tambah atau import siswa"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Modal Segmented Tab Bar */}
-            <div className="px-6 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-4 overflow-x-hidden shrink-0">
+            <div className="px-6 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 overflow-x-hidden shrink-0">
               <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg overflow-x-hidden">
                 <button
                   type="button"
-                  onClick={() => setImportModalTab('input')}
+                  disabled={importing || saving}
+                  onClick={() => setStudentModalMode('single')}
                   className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    importModalTab === 'input'
+                    studentModalMode === 'single'
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  Input & Tempel Data (<span className="tabular-nums">{parsedPreviewCount}</span>)
+                  Tambah Satu Siswa
                 </button>
                 <button
                   type="button"
-                  onClick={() => setImportModalTab('result')}
+                  disabled={importing || saving}
+                  onClick={() => setStudentModalMode('import')}
                   className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    importModalTab === 'result'
+                    studentModalMode === 'import'
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  Hasil Impor & PIN
-                  {importResult ? ` (${importResult.importedPins.length})` : ''}
+                  Import Massal (CSV / Excel)
                 </button>
               </div>
-              <span className="text-[11px] font-mono text-slate-500 whitespace-nowrap shrink-0 tabular-nums hidden sm:inline">
-                {parsedPreviewCount} baris siap
-              </span>
+
+              {studentModalMode === 'import' && (
+                <div className="flex items-center gap-1 p-1 bg-slate-200/60 rounded-lg overflow-x-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setImportModalTab('input')}
+                    className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      importModalTab === 'input'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Input Data (<span className="tabular-nums">{parsedPreviewCount}</span>)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setImportModalTab('result')}
+                    className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      importModalTab === 'result'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Hasil Impor &amp; PIN
+                    {importResult ? ` (${importResult.importedPins.length})` : ''}
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Scrollable Body */}
             <div className="flex-1 min-h-0 p-6 overflow-y-auto overflow-x-hidden scrollbar-stable">
-              {importModalTab === 'input' ? (
+              {studentModalMode === 'single' ? (
+                <form id="add-single-student-form" onSubmit={handleAddStudent} className="space-y-4 max-w-lg mx-auto">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">NIS</label>
+                    <input
+                      type="text"
+                      required
+                      value={nis}
+                      onChange={(e) => setNis(e.target.value)}
+                      placeholder="Contoh: 20260807"
+                      className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap Siswa</label>
+                    <input
+                      type="text"
+                      required
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Contoh: Raka Pratama"
+                      className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Kelas</label>
+                    <select
+                      value={classId}
+                      onChange={(e) => setClassId(Number(e.target.value))}
+                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                    >
+                      {classes.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          Kelas {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {isAdmin ? (
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        PIN Semester 4–6 Digit (Opsional — kosongkan untuk otomatis)
+                      </label>
+                      <input
+                        type="text"
+                        pattern="\d{4,6}"
+                        maxLength={6}
+                        value={customPin}
+                        onChange={(e) => setCustomPin(e.target.value.replace(/\D/g, ''))}
+                        placeholder="Otomatis 6 digit acak"
+                        className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg font-mono"
+                      />
+                    </div>
+                  ) : (
+                    <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-[11px] text-slate-600 leading-relaxed">
+                      PIN Semester awal akan dibuat otomatis oleh server (terproteksi hash <span className="font-mono">scrypt</span>) dan berlaku untuk seluruh mata pelajaran serta paket ujian di semester ini.
+                    </div>
+                  )}
+                </form>
+              ) : importModalTab === 'input' ? (
                 <div className="space-y-4">
                   {/* Toolbar Atas */}
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1177,138 +1259,45 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             {/* Pinned Modal Footer Action Buttons */}
             <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3 shrink-0">
               <span className="text-[11px] text-slate-500">
-                {importModalTab === 'result' && importResult
-                  ? 'Semua PIN siswa tersimpan aman dengan hash scrypt di server.'
-                  : isAdmin
-                    ? 'Format: NIS, Nama, Kelas, PIN (opsional)'
-                    : 'Format wajib: NIS, Nama, Kelas (PIN awal otomatis)'}
+                {studentModalMode === 'single'
+                  ? 'PIN Semester berlaku lintas mapel & paket ujian.'
+                  : importModalTab === 'result' && importResult
+                    ? 'Semua PIN siswa tersimpan aman dengan hash scrypt di server.'
+                    : isAdmin
+                      ? 'Format: NIS, Nama, Kelas, PIN (opsional)'
+                      : 'Format wajib: NIS, Nama, Kelas (PIN awal otomatis)'}
               </span>
               <div className="flex items-center gap-3 shrink-0">
                 <button
                   type="button"
-                  disabled={importing}
-                  onClick={() => setShowImportModal(false)}
+                  disabled={importing || saving}
+                  onClick={() => setShowStudentModal(false)}
                   className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  {importResult ? 'Tutup' : 'Batal'}
+                  {studentModalMode === 'import' && importResult ? 'Tutup' : 'Batal'}
                 </button>
-                <button
-                  type="submit"
-                  form="import-students-form"
-                  disabled={importing || !importText.trim() || importModalTab !== 'input'}
-                  className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-50 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <Upload className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  {importing ? 'Mengimpor...' : 'Simpan / Import Data Siswa'}
-                </button>
+                {studentModalMode === 'single' ? (
+                  <button
+                    type="submit"
+                    form="add-single-student-form"
+                    disabled={saving}
+                    className="px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    {saving ? 'Menyimpan...' : 'Simpan Siswa'}
+                  </button>
+                ) : (
+                  <button
+                    type="submit"
+                    form="import-students-form"
+                    disabled={importing || !importText.trim() || importModalTab !== 'input'}
+                    className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-50 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Upload className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    {importing ? 'Mengimpor...' : 'Simpan / Import Data Siswa'}
+                  </button>
+                )}
               </div>
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* Add Student Modal (Teacher: NIS, Nama, Kelas only; Admin: + optional PIN) */}
-      {showAddModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Tambah Siswa Baru"
-          className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget && !saving && !nis.trim() && !name.trim() && !customPin.trim()) {
-              setShowAddModal(false);
-            }
-          }}
-        >
-          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-display text-lg font-bold text-slate-900">Tambah Siswa Baru</h3>
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => setShowAddModal(false)}
-                className="text-slate-400 hover:text-slate-700 disabled:opacity-50 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <form onSubmit={handleAddStudent} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">NIS</label>
-                <input
-                  type="text"
-                  required
-                  value={nis}
-                  onChange={(e) => setNis(e.target.value)}
-                  placeholder="Contoh: 20260807"
-                  className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg font-mono"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap Siswa</label>
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Contoh: Raka Pratama"
-                  className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Kelas</label>
-                <select
-                  value={classId}
-                  onChange={(e) => setClassId(Number(e.target.value))}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
-                >
-                  {classes.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      Kelas {c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {isAdmin ? (
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    PIN Semester 4–6 Digit (Opsional — kosongkan untuk otomatis)
-                  </label>
-                  <input
-                    type="text"
-                    pattern="\d{4,6}"
-                    maxLength={6}
-                    value={customPin}
-                    onChange={(e) => setCustomPin(e.target.value.replace(/\D/g, ''))}
-                    placeholder="Otomatis 6 digit acak"
-                    className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg font-mono"
-                  />
-                </div>
-              ) : (
-                <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-[11px] text-slate-600 leading-relaxed">
-                  PIN Semester awal akan dibuat otomatis oleh server (terproteksi hash <span className="font-mono">scrypt</span>) dan berlaku untuk seluruh mata pelajaran serta paket ujian di semester ini.
-                </div>
-              )}
-
-              <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => setShowAddModal(false)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 disabled:opacity-50 cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="px-4 py-2 text-xs font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-60 cursor-pointer"
-                >
-                  {saving ? 'Menyimpan...' : 'Simpan Siswa'}
-                </button>
-              </div>
-            </form>
           </div>
         </div>
       )}

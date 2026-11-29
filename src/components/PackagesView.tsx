@@ -438,84 +438,89 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Top Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white border border-slate-200 rounded-xl p-5">
-        <div>
+      <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-4">
+        <div className="min-w-0">
           <h2 className="font-display text-lg font-bold text-slate-900">Paket Ujian & Kendali Token</h2>
           <p className="text-xs text-slate-500 mt-1">
             Aktifkan sesi per kelas, tampilkan QR Code terenkripsi untuk APK Exambro, dan rotasi token saat berpindah kelas.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative w-full sm:w-44">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari paket / token..."
-              className="w-full pl-8 pr-7 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                className="p-0.5 text-slate-400 hover:text-slate-700 absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer"
-                aria-label="Hapus pencarian paket"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            )}
+
+        <div className="flex flex-wrap xl:flex-nowrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 flex-1 min-w-0">
+            <div className="relative w-full sm:flex-1 sm:min-w-[150px] sm:max-w-[210px]">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari paket / token..."
+                className="w-full pl-8 pr-6 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="p-0.5 text-slate-400 hover:text-slate-700 absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer"
+                  aria-label="Hapus pencarian paket"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+
+            <select
+              aria-label="Filter Status Paket"
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value as 'ALL' | 'ACTIVE' | 'INACTIVE')}
+              className="w-full sm:w-32 shrink-0 px-2.5 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-700 truncate"
+            >
+              <option value="ALL">Semua Status</option>
+              <option value="ACTIVE">Aktif</option>
+              <option value="INACTIVE">Nonaktif</option>
+            </select>
+
+            <select
+              aria-label="Filter Mata Pelajaran"
+              value={filterSubject}
+              onChange={(e) => setFilterSubject(e.target.value)}
+              className="w-full sm:w-36 shrink-0 px-2.5 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-700 truncate"
+            >
+              <option value="ALL">Semua Mapel</option>
+              {filterSubjects.map((s) => (
+                <option key={s.id} value={String(s.id)}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Filter Kelas"
+              value={filterClass}
+              onChange={(e) => setFilterClass(e.target.value)}
+              className="w-full sm:w-32 shrink-0 px-2.5 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-700 truncate"
+            >
+              <option value="ALL">Semua Kelas</option>
+              {filterClasses.map((c) => (
+                <option key={c.id} value={String(c.id)}>
+                  Kelas {c.name}
+                </option>
+              ))}
+            </select>
           </div>
 
-          <select
-            aria-label="Filter Status Paket"
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value as 'ALL' | 'ACTIVE' | 'INACTIVE')}
-            className="px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-700"
-          >
-            <option value="ALL">Semua Status</option>
-            <option value="ACTIVE">Aktif</option>
-            <option value="INACTIVE">Nonaktif</option>
-          </select>
-
-          <select
-            aria-label="Filter Mata Pelajaran"
-            value={filterSubject}
-            onChange={(e) => setFilterSubject(e.target.value)}
-            className="px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-700"
-          >
-            <option value="ALL">Semua Mapel</option>
-            {filterSubjects.map((s) => (
-              <option key={s.id} value={String(s.id)}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Filter Kelas"
-            value={filterClass}
-            onChange={(e) => setFilterClass(e.target.value)}
-            className="px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-700"
-          >
-            <option value="ALL">Semua Kelas</option>
-            {filterClasses.map((c) => (
-              <option key={c.id} value={String(c.id)}>
-                Kelas {c.name}
-              </option>
-            ))}
-          </select>
-
-          <button
-            type="button"
-            disabled={!canCreatePackage}
-            onClick={openCreateModal}
-            title={!canCreatePackage ? 'Hubungi Admin Sekolah untuk menetapkan penugasan mengajar Anda' : undefined}
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Plus className="w-4 h-4" aria-hidden="true" />
-            Buat Paket Ujian
-          </button>
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              disabled={!canCreatePackage}
+              onClick={openCreateModal}
+              title={!canCreatePackage ? 'Hubungi Admin Sekolah untuk menetapkan penugasan mengajar Anda' : undefined}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+              Buat Paket Ujian
+            </button>
+          </div>
         </div>
       </div>
 
