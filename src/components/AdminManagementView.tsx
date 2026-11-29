@@ -3,7 +3,6 @@ import {
   UserCog,
   Plus,
   Search,
-  Pencil,
   Trash2,
   X,
   Copy,
@@ -66,7 +65,7 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
   const [loadingTeachers, setLoadingTeachers] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState<'ALL' | 'ADMIN' | 'TEACHER'>('ALL');
-  const [confirmDeleteTeacherId, setConfirmDeleteTeacherId] = useState<number | null>(null);
+  const [deleteTargetTeacher, setDeleteTargetTeacher] = useState<TeacherAccountRecord | null>(null);
   const [busyTeacherId, setBusyTeacherId] = useState<number | null>(null);
   const [confirmRemoveAssignId, setConfirmRemoveAssignId] = useState<number | null>(null);
   const [busyAssignId, setBusyAssignId] = useState<number | null>(null);
@@ -113,7 +112,7 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
   // Subjects state
   const [subjects, setSubjects] = useState<SubjectItem[]>(contextSubjects);
   const [loadingSubjects, setLoadingSubjects] = useState(true);
-  const [confirmDeleteSubjectId, setConfirmDeleteSubjectId] = useState<number | null>(null);
+  const [deleteTargetSubject, setDeleteTargetSubject] = useState<SubjectItem | null>(null);
   const [busySubjectId, setBusySubjectId] = useState<number | null>(null);
 
   // Add / Edit Subject Modal
@@ -127,7 +126,7 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
   // Classes state
   const [classesList, setClassesList] = useState<ClassItem[]>(classes);
   const [loadingClasses, setLoadingClasses] = useState(true);
-  const [confirmDeleteClassId, setConfirmDeleteClassId] = useState<number | null>(null);
+  const [deleteTargetClass, setDeleteTargetClass] = useState<ClassItem | null>(null);
   const [busyClassId, setBusyClassId] = useState<number | null>(null);
 
   // Add / Edit Class Modal
@@ -187,16 +186,25 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
       Boolean(assignTarget) ||
       showImportModal ||
       showSubjectModal ||
-      showClassModal;
-    const anyInlineConfirm =
-      confirmDeleteTeacherId !== null ||
-      confirmDeleteSubjectId !== null ||
-      confirmDeleteClassId !== null ||
-      confirmRemoveAssignId !== null;
+      showClassModal ||
+      Boolean(deleteTargetTeacher) ||
+      Boolean(deleteTargetSubject) ||
+      Boolean(deleteTargetClass);
+    const anyInlineConfirm = confirmRemoveAssignId !== null;
     if (!anyModalOpen && !anyInlineConfirm) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (savingTeacher || savingAssign || importing || savingSubject || savingClass) return;
+        if (
+          savingTeacher ||
+          savingAssign ||
+          importing ||
+          savingSubject ||
+          savingClass ||
+          busyTeacherId !== null ||
+          busySubjectId !== null ||
+          busyClassId !== null
+        )
+          return;
         if (showTeacherModal) {
           setShowTeacherModal(false);
           return;
@@ -221,9 +229,18 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
           setShowClassModal(false);
           return;
         }
-        setConfirmDeleteTeacherId(null);
-        setConfirmDeleteSubjectId(null);
-        setConfirmDeleteClassId(null);
+        if (deleteTargetTeacher) {
+          setDeleteTargetTeacher(null);
+          return;
+        }
+        if (deleteTargetSubject) {
+          setDeleteTargetSubject(null);
+          return;
+        }
+        if (deleteTargetClass) {
+          setDeleteTargetClass(null);
+          return;
+        }
         setConfirmRemoveAssignId(null);
       }
     };
@@ -236,14 +253,17 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
     showImportModal,
     showSubjectModal,
     showClassModal,
+    deleteTargetTeacher,
+    deleteTargetSubject,
+    deleteTargetClass,
     savingTeacher,
     savingAssign,
     importing,
     savingSubject,
     savingClass,
-    confirmDeleteTeacherId,
-    confirmDeleteSubjectId,
-    confirmDeleteClassId,
+    busyTeacherId,
+    busySubjectId,
+    busyClassId,
     confirmRemoveAssignId,
   ]);
 
@@ -322,7 +342,7 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
     setBusyTeacherId(id);
     try {
       await teacherApi.deleteAdminTeacher(token, id);
-      setConfirmDeleteTeacherId(null);
+      setDeleteTargetTeacher(null);
       toast.success('Akun guru berhasil dihapus.');
       await loadTeachers();
     } catch (err) {
@@ -548,7 +568,7 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
     setBusySubjectId(subjId);
     try {
       await teacherApi.deleteSubject(token, subjId);
-      setConfirmDeleteSubjectId(null);
+      setDeleteTargetSubject(null);
       toast.success('Mata pelajaran telah dihapus.');
       await loadSubjects();
       await loadTeachers();
@@ -630,7 +650,7 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
     setBusyClassId(clsId);
     try {
       await teacherApi.deleteClass(token, clsId);
-      setConfirmDeleteClassId(null);
+      setDeleteTargetClass(null);
       toast.success('Kelas telah dihapus dari daftar master.');
       await loadClasses();
       await loadTeachers();
@@ -906,51 +926,29 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
                           </td>
 
                           <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                            {confirmDeleteTeacherId === t.id ? (
-                              <div className="inline-flex items-center gap-1.5">
-                                <span className="text-[11px] text-red-700 font-semibold">Hapus?</span>
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => openEditTeacherModal(t)}
+                                className="px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-blue-700 hover:bg-blue-50 disabled:opacity-50 rounded-lg transition-colors cursor-pointer"
+                                title="Edit Data Guru"
+                              >
+                                Edit
+                              </button>
+                              {!isSelf && (
                                 <button
                                   type="button"
                                   disabled={isBusy}
-                                  onClick={() => handleDeleteTeacher(t.id)}
-                                  className="px-2 py-1 text-[11px] font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 rounded cursor-pointer"
+                                  onClick={() => setDeleteTargetTeacher(t)}
+                                  className="inline-flex items-center justify-center p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-50 rounded-lg transition-colors cursor-pointer"
+                                  title="Hapus Akun Guru"
+                                  aria-label={`Hapus akun ${t.name}`}
                                 >
-                                  {isBusy ? '...' : 'Ya'}
+                                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                                 </button>
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => setConfirmDeleteTeacherId(null)}
-                                  className="px-2 py-1 text-[11px] font-medium text-slate-600 hover:text-slate-900 disabled:opacity-50 cursor-pointer"
-                                >
-                                  Batal
-                                </button>
-                              </div>
-                            ) : (
-                              <div className="inline-flex items-center gap-1.5">
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => openEditTeacherModal(t)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 rounded-md cursor-pointer"
-                                  title="Edit Data Guru"
-                                >
-                                  <Pencil className="w-3 h-3" />
-                                  Edit
-                                </button>
-                                {!isSelf && (
-                                  <button
-                                    type="button"
-                                    disabled={isBusy}
-                                    onClick={() => setConfirmDeleteTeacherId(t.id)}
-                                    className="p-1.5 text-slate-400 hover:text-red-600 disabled:opacity-50 transition-colors cursor-pointer"
-                                    title="Hapus Akun Guru"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
-                                )}
-                              </div>
-                            )}
+                              )}
+                            </div>
                           </td>
                         </tr>
                       );
@@ -1027,52 +1025,31 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
                             {qCount}
                           </td>
                           <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                            {confirmDeleteSubjectId === subj.id ? (
-                              <div className="inline-flex items-center gap-1.5">
-                                <span className="text-[11px] text-red-700 font-semibold">Hapus?</span>
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => handleDeleteSubject(subj.id)}
-                                  className="px-2 py-1 text-[11px] font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 rounded cursor-pointer"
-                                >
-                                  {isBusy ? '...' : 'Ya'}
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => setConfirmDeleteSubjectId(null)}
-                                  className="px-2 py-1 text-[11px] font-medium text-slate-600 hover:text-slate-900 disabled:opacity-50 cursor-pointer"
-                                >
-                                  Batal
-                                </button>
-                              </div>
-                            ) : (
-                              <div className="inline-flex items-center gap-1.5">
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => openEditSubjectModal(subj)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 rounded-md cursor-pointer"
-                                >
-                                  <Pencil className="w-3 h-3" />
-                                  Edit
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={pkgCount > 0 || isBusy}
-                                  onClick={() => setConfirmDeleteSubjectId(subj.id)}
-                                  className="p-1.5 text-slate-400 hover:text-red-600 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                                  title={
-                                    pkgCount > 0
-                                      ? `Tidak dapat dihapus karena masih digunakan ${pkgCount} paket ujian`
-                                      : 'Hapus Mata Pelajaran'
-                                  }
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            )}
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => openEditSubjectModal(subj)}
+                                className="px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-blue-700 hover:bg-blue-50 disabled:opacity-50 rounded-lg transition-colors cursor-pointer"
+                                title="Edit Mata Pelajaran"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                disabled={pkgCount > 0 || isBusy}
+                                onClick={() => setDeleteTargetSubject(subj)}
+                                className="inline-flex items-center justify-center p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-slate-400 disabled:cursor-not-allowed rounded-lg transition-colors cursor-pointer"
+                                title={
+                                  pkgCount > 0
+                                    ? `Tidak dapat dihapus karena masih digunakan ${pkgCount} paket ujian`
+                                    : 'Hapus Mata Pelajaran'
+                                }
+                                aria-label={`Hapus mata pelajaran ${subj.name}`}
+                              >
+                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -1152,52 +1129,31 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
                             {pkgCount}
                           </td>
                           <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                            {confirmDeleteClassId === cls.id ? (
-                              <div className="inline-flex items-center gap-1.5">
-                                <span className="text-[11px] text-red-700 font-semibold">Hapus?</span>
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => handleDeleteClass(cls.id)}
-                                  className="px-2 py-1 text-[11px] font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 rounded cursor-pointer"
-                                >
-                                  {isBusy ? '...' : 'Ya'}
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => setConfirmDeleteClassId(null)}
-                                  className="px-2 py-1 text-[11px] font-medium text-slate-600 hover:text-slate-900 disabled:opacity-50 cursor-pointer"
-                                >
-                                  Batal
-                                </button>
-                              </div>
-                            ) : (
-                              <div className="inline-flex items-center gap-1.5">
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => openEditClassModal(cls)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 rounded-md cursor-pointer"
-                                >
-                                  <Pencil className="w-3 h-3" />
-                                  Edit
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={isInUse || isBusy}
-                                  onClick={() => setConfirmDeleteClassId(cls.id)}
-                                  className="p-1.5 text-slate-400 hover:text-red-600 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                                  title={
-                                    isInUse
-                                      ? `Tidak dapat dihapus karena masih memiliki ${stCount} siswa dan ${pkgCount} paket ujian`
-                                      : 'Hapus Kelas'
-                                  }
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            )}
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => openEditClassModal(cls)}
+                                className="px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-blue-700 hover:bg-blue-50 disabled:opacity-50 rounded-lg transition-colors cursor-pointer"
+                                title="Edit Kelas"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isInUse || isBusy}
+                                onClick={() => setDeleteTargetClass(cls)}
+                                className="inline-flex items-center justify-center p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-slate-400 disabled:cursor-not-allowed rounded-lg transition-colors cursor-pointer"
+                                title={
+                                  isInUse
+                                    ? `Tidak dapat dihapus karena masih memiliki ${stCount} siswa dan ${pkgCount} paket ujian`
+                                    : 'Hapus Kelas'
+                                }
+                                aria-label={`Hapus kelas ${cls.name}`}
+                              >
+                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -2011,6 +1967,200 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Konfirmasi Hapus Akun Guru */}
+      {deleteTargetTeacher && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Konfirmasi Hapus Akun Guru"
+          className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && busyTeacherId === null) {
+              setDeleteTargetTeacher(null);
+            }
+          }}
+        >
+          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-lg bg-red-50 border border-red-200 flex items-center justify-center shrink-0">
+                  <Trash2 className="w-4 h-4 text-red-600" aria-hidden="true" />
+                </div>
+                <div>
+                  <h3 className="font-display text-base font-bold text-slate-900">Hapus Akun Guru?</h3>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                    Akun guru dan seluruh penugasan mapel/kelasnya akan dihapus permanen. Paket ujian yang pernah dibuat tetap tersimpan di sistem.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={busyTeacherId !== null}
+                onClick={() => setDeleteTargetTeacher(null)}
+                className="text-slate-400 hover:text-slate-700 disabled:opacity-50 cursor-pointer shrink-0"
+                aria-label="Tutup konfirmasi hapus akun guru"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="mt-4 p-3.5 bg-slate-50 border border-slate-200 rounded-lg text-xs space-y-1">
+              <div className="font-semibold text-slate-900">{deleteTargetTeacher.name}</div>
+              <div className="text-slate-600 font-mono">
+                NIP/ID: {deleteTargetTeacher.nip} · Role: {deleteTargetTeacher.role === 'ADMIN' ? 'Admin' : 'Guru'}
+              </div>
+            </div>
+
+            <div className="mt-5 flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+              <button
+                type="button"
+                disabled={busyTeacherId !== null}
+                onClick={() => setDeleteTargetTeacher(null)}
+                className="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 rounded-lg cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={busyTeacherId !== null}
+                onClick={() => handleDeleteTeacher(deleteTargetTeacher.id)}
+                className="px-4 py-2 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-60 rounded-lg cursor-pointer"
+              >
+                {busyTeacherId === deleteTargetTeacher.id ? 'Menghapus...' : 'Ya, Hapus Akun'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Konfirmasi Hapus Mata Pelajaran */}
+      {deleteTargetSubject && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Konfirmasi Hapus Mata Pelajaran"
+          className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && busySubjectId === null) {
+              setDeleteTargetSubject(null);
+            }
+          }}
+        >
+          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-lg bg-red-50 border border-red-200 flex items-center justify-center shrink-0">
+                  <Trash2 className="w-4 h-4 text-red-600" aria-hidden="true" />
+                </div>
+                <div>
+                  <h3 className="font-display text-base font-bold text-slate-900">Hapus Mata Pelajaran?</h3>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                    Mata pelajaran akan dihapus dari daftar master dan penugasan guru terkait akan otomatis dibersihkan.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={busySubjectId !== null}
+                onClick={() => setDeleteTargetSubject(null)}
+                className="text-slate-400 hover:text-slate-700 disabled:opacity-50 cursor-pointer shrink-0"
+                aria-label="Tutup konfirmasi hapus mata pelajaran"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="mt-4 p-3.5 bg-slate-50 border border-slate-200 rounded-lg text-xs space-y-1">
+              <div className="font-semibold text-slate-900">{deleteTargetSubject.name}</div>
+              <div className="text-slate-600 font-mono">Kode: {deleteTargetSubject.code}</div>
+            </div>
+
+            <div className="mt-5 flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+              <button
+                type="button"
+                disabled={busySubjectId !== null}
+                onClick={() => setDeleteTargetSubject(null)}
+                className="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 rounded-lg cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={busySubjectId !== null}
+                onClick={() => handleDeleteSubject(deleteTargetSubject.id)}
+                className="px-4 py-2 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-60 rounded-lg cursor-pointer"
+              >
+                {busySubjectId === deleteTargetSubject.id ? 'Menghapus...' : 'Ya, Hapus Mapel'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Konfirmasi Hapus Kelas */}
+      {deleteTargetClass && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Konfirmasi Hapus Kelas"
+          className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && busyClassId === null) {
+              setDeleteTargetClass(null);
+            }
+          }}
+        >
+          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-lg bg-red-50 border border-red-200 flex items-center justify-center shrink-0">
+                  <Trash2 className="w-4 h-4 text-red-600" aria-hidden="true" />
+                </div>
+                <div>
+                  <h3 className="font-display text-base font-bold text-slate-900">Hapus Data Kelas?</h3>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                    Kelas akan dihapus dari daftar master sekolah dan tidak lagi tampil di filter siswa maupun pembuatan paket ujian.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={busyClassId !== null}
+                onClick={() => setDeleteTargetClass(null)}
+                className="text-slate-400 hover:text-slate-700 disabled:opacity-50 cursor-pointer shrink-0"
+                aria-label="Tutup konfirmasi hapus kelas"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="mt-4 p-3.5 bg-slate-50 border border-slate-200 rounded-lg text-xs space-y-1">
+              <div className="font-semibold text-slate-900">Kelas {deleteTargetClass.name}</div>
+              <div className="text-slate-600 tabular-nums">Tingkat {deleteTargetClass.grade_level}</div>
+            </div>
+
+            <div className="mt-5 flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+              <button
+                type="button"
+                disabled={busyClassId !== null}
+                onClick={() => setDeleteTargetClass(null)}
+                className="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 rounded-lg cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={busyClassId !== null}
+                onClick={() => handleDeleteClass(deleteTargetClass.id)}
+                className="px-4 py-2 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-60 rounded-lg cursor-pointer"
+              >
+                {busyClassId === deleteTargetClass.id ? 'Menghapus...' : 'Ya, Hapus Kelas'}
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Plus,
   Trash2,
-  Edit3,
   CheckCircle2,
   X,
   BookOpen,
@@ -103,7 +102,10 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
   const [correctOption, setCorrectOption] = useState('A');
   const [points, setPoints] = useState(20);
   const [saving, setSaving] = useState(false);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [deleteTargetQuestion, setDeleteTargetQuestion] = useState<{
+    question: TeacherQuestion;
+    number: number;
+  } | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -147,10 +149,10 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
   }, [activePkgId]);
 
   useEffect(() => {
-    if (!showNewPkgModal && !showImportModal && !showEditor && confirmDeleteId === null) return;
+    if (!showNewPkgModal && !showImportModal && !showEditor && !deleteTargetQuestion) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (creatingPkg || importing || saving) return;
+        if (creatingPkg || importing || saving || deletingId !== null) return;
         if (showNewPkgModal) {
           setShowNewPkgModal(false);
           return;
@@ -163,12 +165,12 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
           setShowEditor(false);
           return;
         }
-        setConfirmDeleteId(null);
+        setDeleteTargetQuestion(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showNewPkgModal, showImportModal, showEditor, creatingPkg, importing, saving, confirmDeleteId]);
+  }, [showNewPkgModal, showImportModal, showEditor, creatingPkg, importing, saving, deletingId, deleteTargetQuestion]);
 
   async function loadQuestions(pkgId: number) {
     setLoading(true);
@@ -250,7 +252,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
     setDeletingId(qId);
     try {
       await teacherApi.deleteQuestion(token, qId);
-      setConfirmDeleteId(null);
+      setDeleteTargetQuestion(null);
       toast.success('Soal berhasil dihapus.');
       await loadQuestions(activePkgId);
       await onPackagesChanged();
@@ -615,47 +617,26 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
                   <span aria-hidden="true">·</span>
                   <span>Bobot {q.points} poin</span>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
                     disabled={deletingId === q.id}
                     onClick={() => openEditModal(q)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-slate-700 border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
+                    className="px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-blue-700 hover:bg-blue-50 disabled:opacity-50 rounded-lg transition-colors cursor-pointer"
+                    title="Edit Soal"
                   >
-                    <Edit3 className="w-3.5 h-3.5" />
-                    Ubah
+                    Edit
                   </button>
-                  {confirmDeleteId === q.id ? (
-                    <div className="inline-flex items-center gap-1.5">
-                      <span className="text-[11px] font-semibold text-red-700">Hapus soal?</span>
-                      <button
-                        type="button"
-                        disabled={deletingId === q.id}
-                        onClick={() => handleDelete(q.id)}
-                        className="px-2 py-1 text-[11px] font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-60 rounded cursor-pointer"
-                      >
-                        {deletingId === q.id ? '...' : 'Ya'}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={deletingId === q.id}
-                        onClick={() => setConfirmDeleteId(null)}
-                        className="px-2 py-1 text-[11px] font-medium text-slate-600 hover:text-slate-900 disabled:opacity-50 cursor-pointer"
-                      >
-                        Batal
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={deletingId === q.id}
-                      onClick={() => setConfirmDeleteId(q.id)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-red-700 border border-red-200 rounded-lg hover:bg-red-50 disabled:opacity-50 cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      Hapus
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    disabled={deletingId === q.id}
+                    onClick={() => setDeleteTargetQuestion({ question: q, number: originalNumber })}
+                    className="inline-flex items-center justify-center p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-50 rounded-lg transition-colors cursor-pointer"
+                    title="Hapus Soal"
+                    aria-label={`Hapus Soal #${originalNumber}`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
                 </div>
               </div>
 
@@ -1275,6 +1256,77 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Question Confirmation Modal */}
+      {deleteTargetQuestion && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Konfirmasi Hapus Soal"
+          className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && deletingId === null) {
+              setDeleteTargetQuestion(null);
+            }
+          }}
+        >
+          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-lg bg-red-50 border border-red-200 flex items-center justify-center shrink-0">
+                  <Trash2 className="w-4 h-4 text-red-600" aria-hidden="true" />
+                </div>
+                <div>
+                  <h3 className="font-display text-base font-bold text-slate-900">
+                    Hapus Soal #{deleteTargetQuestion.number}?
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                    Soal yang dihapus tidak akan tampil lagi pada paket ujian ini dan tidak dapat dikembalikan.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={deletingId !== null}
+                onClick={() => setDeleteTargetQuestion(null)}
+                className="text-slate-400 hover:text-slate-700 disabled:opacity-50 cursor-pointer shrink-0"
+                aria-label="Tutup konfirmasi hapus soal"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="mt-4 p-3.5 bg-slate-50 border border-slate-200 rounded-lg text-xs space-y-1.5">
+              <div className="font-medium text-slate-900 line-clamp-3">
+                {deleteTargetQuestion.question.question_text}
+              </div>
+              <div className="text-[11px] text-slate-500 font-mono tabular-nums">
+                Kunci: {deleteTargetQuestion.question.correct_option} · Bobot{' '}
+                {deleteTargetQuestion.question.points} poin
+              </div>
+            </div>
+
+            <div className="mt-5 flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+              <button
+                type="button"
+                disabled={deletingId !== null}
+                onClick={() => setDeleteTargetQuestion(null)}
+                className="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 rounded-lg cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={deletingId !== null}
+                onClick={() => handleDelete(deleteTargetQuestion.question.id)}
+                className="px-4 py-2 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-60 rounded-lg cursor-pointer"
+              >
+                {deletingId === deleteTargetQuestion.question.id ? 'Menghapus...' : 'Ya, Hapus Soal'}
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -63,7 +63,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
   const [qrLoading, setQrLoading] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [copiedId, setCopiedId] = useState<number | null>(null);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [deleteTargetPkg, setDeleteTargetPkg] = useState<ExamPackage | null>(null);
   const [confirmRotateId, setConfirmRotateId] = useState<number | null>(null);
 
   const filterSubjects: SubjectItem[] = isAdmin
@@ -142,13 +142,13 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
       !editingPackage &&
       !proctorTargetPkg &&
       !qrModalData &&
-      confirmDeleteId === null &&
+      !deleteTargetPkg &&
       confirmRotateId === null
     )
       return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (creating || savingEdit || savingProctor) return;
+        if (creating || savingEdit || savingProctor || busyId !== null) return;
         if (showCreateModal) {
           setShowCreateModal(false);
           return;
@@ -161,11 +161,14 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
           setProctorTargetPkg(null);
           return;
         }
+        if (deleteTargetPkg) {
+          setDeleteTargetPkg(null);
+          return;
+        }
         if (qrModalData) {
           setQrModalData(null);
           return;
         }
-        setConfirmDeleteId(null);
         setConfirmRotateId(null);
       }
     };
@@ -175,11 +178,12 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
     showCreateModal,
     editingPackage,
     proctorTargetPkg,
+    deleteTargetPkg,
     qrModalData,
     creating,
     savingEdit,
     savingProctor,
-    confirmDeleteId,
+    busyId,
     confirmRotateId,
   ]);
 
@@ -250,7 +254,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
     setBusyId(pkgId);
     try {
       await teacherApi.deletePackage(token, pkgId);
-      setConfirmDeleteId(null);
+      setDeleteTargetPkg(null);
       await onRefresh();
       toast.success('Paket ujian telah dihapus.');
     } catch (err) {
@@ -332,7 +336,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
   }
 
   function openEditModal(pkg: ExamPackage) {
-    setConfirmDeleteId(null);
+    setDeleteTargetPkg(null);
     setConfirmRotateId(null);
     setEditingPackage(pkg);
     setEditTitle(pkg.title);
@@ -378,7 +382,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
 
   function openProctorModal(pkg: ExamPackage) {
     if (!isAdmin) return;
-    setConfirmDeleteId(null);
+    setDeleteTargetPkg(null);
     setConfirmRotateId(null);
     setProctorTargetPkg(pkg);
     setQuickProctorId(pkg.proctor_id ?? null);
@@ -661,7 +665,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                           type="button"
                           disabled={isBusy}
                           onClick={() => {
-                            setConfirmDeleteId(null);
+                            setDeleteTargetPkg(null);
                             setConfirmRotateId(pkg.id);
                           }}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
@@ -716,52 +720,30 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                   </div>
 
                   {!isProctorOnly && (
-                    confirmDeleteId === pkg.id ? (
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <span className="text-[11px] text-red-700 font-medium whitespace-nowrap">Hapus?</span>
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => handleDelete(pkg.id)}
-                          className="px-2 py-1 text-[11px] font-semibold text-white bg-red-600 rounded hover:bg-red-700 disabled:opacity-50 cursor-pointer"
-                        >
-                          {isBusy ? '...' : 'Ya'}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => setConfirmDeleteId(null)}
-                          className="px-2 py-1 text-[11px] font-medium text-slate-600 hover:text-slate-900 disabled:opacity-50 cursor-pointer"
-                        >
-                          Batal
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => openEditModal(pkg)}
-                          className="px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 hover:text-blue-700 hover:bg-blue-50 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                          title="Edit Paket Ujian"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => {
-                            setConfirmRotateId(null);
-                            setConfirmDeleteId(pkg.id);
-                          }}
-                          className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg disabled:opacity-50 transition-colors shrink-0 cursor-pointer"
-                          title="Hapus Paket Ujian"
-                          aria-label={`Hapus paket ${pkg.title}`}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    )
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => openEditModal(pkg)}
+                        className="px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 hover:text-blue-700 hover:bg-blue-50 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                        title="Edit Paket Ujian"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => {
+                          setConfirmRotateId(null);
+                          setDeleteTargetPkg(pkg);
+                        }}
+                        className="inline-flex items-center justify-center p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg disabled:opacity-50 transition-colors shrink-0 cursor-pointer"
+                        title="Hapus Paket Ujian"
+                        aria-label={`Hapus paket ${pkg.title}`}
+                      >
+                        <Trash2 className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                    </div>
                   )}
                 </div>
               </div>
@@ -1408,6 +1390,73 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                 className="px-4 py-1.5 text-xs font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 cursor-pointer"
               >
                 Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Package Confirmation Modal */}
+      {deleteTargetPkg && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Konfirmasi Hapus Paket Ujian"
+          className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && busyId === null) {
+              setDeleteTargetPkg(null);
+            }
+          }}
+        >
+          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-lg bg-red-50 border border-red-200 flex items-center justify-center shrink-0">
+                  <Trash2 className="w-4 h-4 text-red-600" aria-hidden="true" />
+                </div>
+                <div>
+                  <h3 className="font-display text-base font-bold text-slate-900">Hapus Paket Ujian?</h3>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                    Tindakan ini akan menghapus paket ujian beserta seluruh bank soal, riwayat sesi, dan nilai siswa di dalamnya secara permanen.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={busyId !== null}
+                onClick={() => setDeleteTargetPkg(null)}
+                className="text-slate-400 hover:text-slate-700 disabled:opacity-50 cursor-pointer shrink-0"
+                aria-label="Tutup konfirmasi hapus paket"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="mt-4 p-3.5 bg-slate-50 border border-slate-200 rounded-lg text-xs space-y-1">
+              <div className="font-semibold text-slate-900">{deleteTargetPkg.title}</div>
+              <div className="text-slate-600">
+                {deleteTargetPkg.subject_name} · Kelas {deleteTargetPkg.class_name} ·{' '}
+                <span className="tabular-nums">{deleteTargetPkg.question_count} soal</span>
+              </div>
+            </div>
+
+            <div className="mt-5 flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+              <button
+                type="button"
+                disabled={busyId !== null}
+                onClick={() => setDeleteTargetPkg(null)}
+                className="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 rounded-lg cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={busyId !== null}
+                onClick={() => handleDelete(deleteTargetPkg.id)}
+                className="px-4 py-2 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-60 rounded-lg cursor-pointer"
+              >
+                {busyId === deleteTargetPkg.id ? 'Menghapus...' : 'Ya, Hapus Paket'}
               </button>
             </div>
           </div>
