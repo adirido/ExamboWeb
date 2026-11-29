@@ -640,6 +640,7 @@ export const GradeRecapView: React.FC<GradeRecapViewProps> = ({
           <div className="overflow-x-auto">
             <table className={`w-full ${isProctorOnly ? 'min-w-[560px]' : 'min-w-[900px]'} lg:min-w-0 table-fixed text-left border-collapse`}>
               <colgroup>
+                <col className="w-[50px]" />
                 <col className="w-[100px]" />
                 <col />
                 {!isProctorOnly && <col className="w-[105px]" />}
@@ -651,7 +652,8 @@ export const GradeRecapView: React.FC<GradeRecapViewProps> = ({
               </colgroup>
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500">
-                  <th className="py-3 pl-5 pr-3 whitespace-nowrap">NIS</th>
+                  <th className="py-3 pl-4 pr-2 text-center whitespace-nowrap">No</th>
+                  <th className="py-3 px-3 whitespace-nowrap">NIS</th>
                   <th className="py-3 px-3 whitespace-nowrap">Nama Siswa</th>
                   {!isProctorOnly && <th className="py-3 px-3 whitespace-nowrap">Benar / Soal</th>}
                   {!isProctorOnly && <th className="py-3 px-3 whitespace-nowrap">Nilai Akhir</th>}
@@ -664,23 +666,26 @@ export const GradeRecapView: React.FC<GradeRecapViewProps> = ({
               <tbody className="divide-y divide-slate-100 text-xs">
                 {!hasLoaded && loading ? (
                   <tr>
-                    <td colSpan={isProctorOnly ? 4 : 8} className="py-12 text-center text-slate-500">
+                    <td colSpan={isProctorOnly ? 5 : 9} className="py-12 text-center text-slate-500">
                       {isProctorOnly ? 'Memuat status peserta...' : 'Memuat rekap nilai...'}
                     </td>
                   </tr>
                 ) : filteredRecords.length === 0 ? (
                   <tr>
-                    <td colSpan={isProctorOnly ? 4 : 8} className="py-12 text-center text-slate-500">
+                    <td colSpan={isProctorOnly ? 5 : 9} className="py-12 text-center text-slate-500">
                       Tidak ada peserta yang sesuai dengan filter pada paket ujian ini.
                     </td>
                   </tr>
                 ) : (
-                  filteredRecords.map((r) => {
+                  filteredRecords.map((r, idx) => {
                     const isSubmitted = r.status === 'SUBMITTED' && r.score !== null;
                     const isPassed = isSubmitted && Number(r.score) >= kkm;
                     return (
                       <tr key={r.nis} className="hover:bg-slate-50/80">
-                        <td className="py-3 pl-5 pr-3 font-mono font-semibold text-slate-900 tabular-nums whitespace-nowrap">
+                        <td className="py-3 pl-4 pr-2 text-center font-mono text-slate-500 tabular-nums whitespace-nowrap">
+                          {idx + 1}
+                        </td>
+                        <td className="py-3 px-3 font-mono font-semibold text-slate-900 tabular-nums whitespace-nowrap">
                           {r.nis}
                         </td>
                         <td className="py-3 px-3 font-medium text-slate-900 truncate" title={r.name}>

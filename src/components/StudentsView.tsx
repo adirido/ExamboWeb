@@ -721,6 +721,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
         <div className="w-full overflow-x-auto">
           <table className="w-full min-w-[940px] lg:min-w-0 table-fixed text-left border-collapse">
             <colgroup>
+              <col className="w-[50px]" />
               <col className="w-[96px]" />
               <col />
               <col className="w-[82px]" />
@@ -730,7 +731,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             </colgroup>
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500">
-                <th className="py-3 pl-5 pr-3 whitespace-nowrap">NIS</th>
+                <th className="py-3 pl-4 pr-2 text-center whitespace-nowrap">No</th>
+                <th className="py-3 px-3 whitespace-nowrap">NIS</th>
                 <th className="py-3 px-3 whitespace-nowrap">Nama Siswa</th>
                 <th className="py-3 px-2.5 whitespace-nowrap">Kelas</th>
                 <th className="py-3 px-3 whitespace-nowrap">PIN Semester</th>
@@ -741,13 +743,13 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             <tbody className="divide-y divide-slate-100 text-xs">
               {!hasLoaded && loading ? (
                 <tr>
-                  <td colSpan={6} className="py-12 px-5 text-center text-slate-500">
+                  <td colSpan={7} className="py-12 px-5 text-center text-slate-500">
                     Memuat data siswa...
                   </td>
                 </tr>
               ) : filteredStudents.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 px-5 text-center text-slate-500">
+                  <td colSpan={7} className="py-12 px-5 text-center text-slate-500">
                     <Users className="w-6 h-6 text-slate-400 mx-auto mb-2" />
                     {!hasAssignedClasses
                       ? 'Akun Anda belum memiliki penugasan kelas mengajar dari Admin Sekolah.'
@@ -755,9 +757,12 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   </td>
                 </tr>
               ) : (
-                filteredStudents.map((st) => (
+                filteredStudents.map((st, idx) => (
                   <tr key={st.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-3 pl-5 pr-3 font-mono font-semibold text-slate-900 tabular-nums whitespace-nowrap">
+                    <td className="py-3 pl-4 pr-2 text-center font-mono text-slate-500 tabular-nums whitespace-nowrap">
+                      {idx + 1}
+                    </td>
+                    <td className="py-3 px-3 font-mono font-semibold text-slate-900 tabular-nums whitespace-nowrap">
                       {st.nis}
                     </td>
                     <td className="py-3 px-3 font-medium text-slate-900 truncate" title={st.name}>
