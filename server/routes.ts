@@ -1239,7 +1239,7 @@ export function createApiRouter(): express.Router {
         JOIN teachers t_owner ON t_owner.id = ep.teacher_id
         LEFT JOIN teachers t_proctor ON t_proctor.id = ep.proctor_id
         WHERE (? = 'ADMIN' OR ep.teacher_id = ? OR ep.proctor_id = ?)
-        ORDER BY ep.is_active DESC, ep.id DESC
+        ORDER BY ep.id DESC
       `)
       .all(teacher.role, teacher.teacherId, teacher.teacherId) as PackageRow[];
 

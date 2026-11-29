@@ -1836,7 +1836,6 @@ Deno.serve(async (req: Request) => {
       let query = supabase
         .from('exam_packages')
         .select('*, subjects(name, code), classes(name)')
-        .order('is_active', { ascending: false })
         .order('id', { ascending: false });
 
       if (teacher.role !== 'ADMIN') {

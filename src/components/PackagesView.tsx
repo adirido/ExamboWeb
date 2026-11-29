@@ -57,7 +57,9 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
   const canCreatePackage = isAdmin || assignments.length > 0;
   const [filterClass, setFilterClass] = useState<string>('ALL');
   const [filterSubject, setFilterSubject] = useState<string>('ALL');
+  const [filterStatus, setFilterStatus] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [optimisticActive, setOptimisticActive] = useState<Record<number, number>>({});
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [qrModalData, setQrModalData] = useState<QrPayloadResponse | null>(null);
   const [qrLoading, setQrLoading] = useState(false);
@@ -187,7 +189,14 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
     confirmRotateId,
   ]);
 
+  function getEffectiveActive(pkg: ExamPackage): number {
+    return optimisticActive[pkg.id] ?? pkg.is_active;
+  }
+
   const filtered = packages.filter((p) => {
+    const effectiveActive = getEffectiveActive(p);
+    if (filterStatus === 'ACTIVE' && effectiveActive !== 1) return false;
+    if (filterStatus === 'INACTIVE' && effectiveActive !== 0) return false;
     if (filterClass !== 'ALL' && String(p.class_id) !== filterClass) return false;
     if (filterSubject !== 'ALL' && String(p.subject_id) !== filterSubject) return false;
     if (searchQuery.trim()) {
@@ -204,16 +213,24 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
 
   async function handleToggleActive(pkg: ExamPackage) {
     if (busyId !== null) return;
+    const prevActive = getEffectiveActive(pkg);
+    const nextActive = prevActive === 1 ? 0 : 1;
     setBusyId(pkg.id);
+    setOptimisticActive((prev) => ({ ...prev, [pkg.id]: nextActive }));
     try {
       await teacherApi.togglePackageActive(token, pkg.id);
       await onRefresh();
       toast.success(
-        `Paket ujian "${pkg.title}" berhasil ${pkg.is_active === 1 ? 'dinonaktifkan' : 'diaktifkan'}.`
+        `Paket ujian "${pkg.title}" berhasil ${nextActive === 1 ? 'diaktifkan' : 'dinonaktifkan'}.`
       );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Gagal mengubah status paket.');
     } finally {
+      setOptimisticActive((prev) => {
+        const next = { ...prev };
+        delete next[pkg.id];
+        return next;
+      });
       setBusyId(null);
     }
   }
@@ -451,6 +468,17 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
           </div>
 
           <select
+            aria-label="Filter Status Paket"
+            value={filterStatus}
+            onChange={(e) => setFilterStatus(e.target.value as 'ALL' | 'ACTIVE' | 'INACTIVE')}
+            className="px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-700"
+          >
+            <option value="ALL">Semua Status</option>
+            <option value="ACTIVE">Aktif</option>
+            <option value="INACTIVE">Nonaktif</option>
+          </select>
+
+          <select
             aria-label="Filter Mata Pelajaran"
             value={filterSubject}
             onChange={(e) => setFilterSubject(e.target.value)}
@@ -496,7 +524,9 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
         <div className="bg-white border border-slate-200 rounded-xl p-12 text-center">
           <BookOpen className="w-8 h-8 text-slate-400 mx-auto mb-3" />
           <p className="text-sm font-semibold text-slate-800">Belum ada paket ujian pada filter ini</p>
-          <p className="text-xs text-slate-500 mt-1 mb-4">Buat paket ujian baru atau ubah filter mata pelajaran dan kelas.</p>
+          <p className="text-xs text-slate-500 mt-1 mb-4">
+            Buat paket ujian baru atau ubah filter status, mata pelajaran, dan kelas.
+          </p>
           <button
             type="button"
             onClick={openCreateModal}
@@ -509,15 +539,15 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
           {filtered.map((pkg) => {
-            const isPkgActive = pkg.is_active === 1;
+            const isPkgActive = getEffectiveActive(pkg) === 1;
             const isBusy = busyId === pkg.id;
             const isProctorOnly = pkg.access_role === 'PROCTOR';
             return (
               <div key={pkg.id} className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col justify-between gap-5">
                 <div>
                   {/* Quiet text metadata header (Zero-Pill Discipline) */}
-                  <div className="flex items-center justify-between gap-4 mb-2">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
+                  <div className="flex items-start justify-between gap-3 mb-2">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 min-w-0">
                       <span className="font-semibold text-slate-700">{pkg.subject_name}</span>
                       <span aria-hidden="true">·</span>
                       <span>Kelas {pkg.class_name}</span>
@@ -540,22 +570,22 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                         onClick={() => handleToggleActive(pkg)}
                         title={isPkgActive ? 'Klik untuk menonaktifkan paket ujian' : 'Klik untuk mengaktifkan paket ujian'}
                         aria-label={isPkgActive ? `Nonaktifkan paket ${pkg.title}` : `Aktifkan paket ${pkg.title}`}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 ${
+                        className={`inline-flex items-center justify-center gap-1.5 w-[92px] py-1 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 ${
                           isPkgActive
                             ? 'text-emerald-700 bg-emerald-50 border-emerald-200 hover:bg-emerald-100'
                             : 'text-slate-600 bg-slate-100 border-slate-200 hover:bg-slate-200'
                         }`}
                       >
-                        <Power className="w-3.5 h-3.5" aria-hidden="true" />
+                        <Power className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                         {isPkgActive ? 'Aktif' : 'Nonaktif'}
                       </button>
                     ) : (
                       <span
-                        className={`inline-flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap shrink-0 ${
+                        className={`inline-flex items-center justify-end gap-1.5 w-[84px] text-xs font-semibold whitespace-nowrap shrink-0 ${
                           isPkgActive ? 'text-emerald-700' : 'text-slate-500'
                         }`}
                       >
-                        <Power className="w-3.5 h-3.5" aria-hidden="true" />
+                        <Power className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                         {isPkgActive ? 'Aktif' : 'Nonaktif'}
                       </span>
                     )}
