@@ -117,7 +117,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
   const [pkgToken, setPkgToken] = useState('');
   const [pkgShuffleQ, setPkgShuffleQ] = useState(true);
   const [pkgShuffleOpt, setPkgShuffleOpt] = useState(true);
-  const [pkgActive, setPkgActive] = useState(true);
+  const [pkgActive, setPkgActive] = useState(false);
   const [creatingPkg, setCreatingPkg] = useState(false);
   const [pkgError, setPkgError] = useState<string | null>(null);
 
@@ -279,7 +279,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
     setPkgToken(generateClientToken());
     setPkgShuffleQ(true);
     setPkgShuffleOpt(true);
-    setPkgActive(true);
+    setPkgActive(false);
     setShowNewPkgModal(true);
   }
 

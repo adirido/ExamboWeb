@@ -16,9 +16,7 @@ import {
   AlertCircle,
   Eye,
   EyeOff,
-  Lock,
   RefreshCw,
-  Pencil,
   Trash2,
   Printer,
 } from 'lucide-react';
@@ -138,13 +136,23 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   const [editClassId, setEditClassId] = useState<number>(classes[0]?.id || 1);
   const [editModalError, setEditModalError] = useState<string | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
-  const [confirmDeleteStudentId, setConfirmDeleteStudentId] = useState<number | null>(null);
+  const [deleteTargetStudent, setDeleteTargetStudent] = useState<StudentRecord | null>(null);
   const [deletingStudentId, setDeletingStudentId] = useState<number | null>(null);
 
   // Print participant cards modal state
   const [showPrintModal, setShowPrintModal] = useState(false);
   const [printCardHeader, setPrintCardHeader] = useState('Kartu Peserta Ujian Semester');
   const [printShowPin, setPrintShowPin] = useState(true);
+
+  // Admin Bulk PIN Generation modal state
+  const [showBulkPinModal, setShowBulkPinModal] = useState(false);
+  const [bulkPinRunning, setBulkPinRunning] = useState(false);
+  const [bulkPinResult, setBulkPinResult] = useState<{
+    updatedCount: number;
+    className: string | null;
+    generatedPins: Array<{ id: number; nis: string; name: string; className: string; pin: string }>;
+  } | null>(null);
+  const [copiedBulkPins, setCopiedBulkPins] = useState(false);
 
   const hasAssignedClasses = isAdmin || classes.length > 0;
 
@@ -168,11 +176,13 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       Boolean(pinTargetStudent) ||
       Boolean(revealedPin) ||
       Boolean(editTargetStudent) ||
-      showPrintModal;
-    if (!anyModalOpen && confirmDeleteStudentId === null) return;
+      Boolean(deleteTargetStudent) ||
+      showPrintModal ||
+      showBulkPinModal;
+    if (!anyModalOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (importing || saving || updatingPin || savingEdit) return;
+        if (importing || saving || updatingPin || savingEdit || deletingStudentId !== null || bulkPinRunning) return;
         if (showImportModal) {
           setShowImportModal(false);
           return;
@@ -193,11 +203,17 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
           setEditTargetStudent(null);
           return;
         }
-        if (showPrintModal) {
-          setShowPrintModal(false);
+        if (deleteTargetStudent) {
+          setDeleteTargetStudent(null);
           return;
         }
-        setConfirmDeleteStudentId(null);
+        if (showBulkPinModal) {
+          setShowBulkPinModal(false);
+          return;
+        }
+        if (showPrintModal) {
+          setShowPrintModal(false);
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -208,12 +224,15 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     pinTargetStudent,
     revealedPin,
     editTargetStudent,
+    deleteTargetStudent,
     showPrintModal,
+    showBulkPinModal,
     importing,
     saving,
     updatingPin,
     savingEdit,
-    confirmDeleteStudentId,
+    deletingStudentId,
+    bulkPinRunning,
   ]);
 
   async function loadStudents() {
@@ -367,7 +386,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     setDeletingStudentId(studentId);
     try {
       await teacherApi.deleteStudent(token, studentId);
-      setConfirmDeleteStudentId(null);
+      setDeleteTargetStudent(null);
       toast.success('Data siswa berhasil dihapus.');
       await loadStudents();
       if (onClassesChanged) {
@@ -378,6 +397,64 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     } finally {
       setDeletingStudentId(null);
     }
+  }
+
+  function openBulkPinModal() {
+    if (!isAdmin) return;
+    setBulkPinResult(null);
+    setCopiedBulkPins(false);
+    setShowBulkPinModal(true);
+  }
+
+  async function handleRunBulkPin() {
+    if (!isAdmin || bulkPinRunning) return;
+    setBulkPinRunning(true);
+    try {
+      const targetClassId = selectedClassId === 'ALL' ? undefined : Number(selectedClassId);
+      const res = await teacherApi.bulkResetStudentPins(token, targetClassId);
+      setBulkPinResult(res);
+      toast.success(
+        `${res.updatedCount} PIN Semester siswa (${res.className ? `Kelas ${res.className}` : 'Semua Kelas'}) berhasil di-generate.`
+      );
+      await loadStudents();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Gagal melakukan generate PIN massal.');
+    } finally {
+      setBulkPinRunning(false);
+    }
+  }
+
+  function handleCopyBulkPins() {
+    if (!bulkPinResult || bulkPinResult.generatedPins.length === 0) return;
+    const text = bulkPinResult.generatedPins
+      .map((p) => `${p.nis}\t${p.name}\tKelas ${p.className}\tPIN: ${p.pin}`)
+      .join('\n');
+    navigator.clipboard?.writeText(text);
+    setCopiedBulkPins(true);
+    setTimeout(() => setCopiedBulkPins(false), 2000);
+  }
+
+  function handleDownloadBulkPinsCsv() {
+    if (!bulkPinResult || bulkPinResult.generatedPins.length === 0) return;
+    const escapeCell = (val: string) =>
+      val.includes(',') || val.includes('"') ? `"${val.replace(/"/g, '""')}"` : val;
+    const rows = [
+      'NIS,Nama Lengkap,Kelas,PIN Semester Baru',
+      ...bulkPinResult.generatedPins.map((p) =>
+        [escapeCell(p.nis), escapeCell(p.name), escapeCell(p.className), escapeCell(p.pin)].join(',')
+      ),
+    ];
+    const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = bulkPinResult.className
+      ? `pin-baru-kelas-${bulkPinResult.className}.csv`
+      : 'pin-baru-semua-kelas.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
   }
 
   function handleTriggerPrintCards() {
@@ -515,6 +592,15 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     return s.nis.toLowerCase().includes(q) || s.name.toLowerCase().includes(q);
   });
 
+  const selectedClassObj =
+    selectedClassId === 'ALL' ? null : classes.find((c) => String(c.id) === selectedClassId) || null;
+  const bulkTargetLabel = selectedClassObj ? `Kelas ${selectedClassObj.name}` : 'Semua Kelas';
+
+  const studentCardPages: StudentRecord[][] = [];
+  for (let i = 0; i < filteredStudents.length; i += 9) {
+    studentCardPages.push(filteredStudents.slice(i, i + 9));
+  }
+
   return (
     <div className="space-y-6">
       <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-4">
@@ -587,6 +673,19 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               Cetak Kartu
             </button>
 
+            {isAdmin && (
+              <button
+                type="button"
+                disabled={students.length === 0 || bulkPinRunning}
+                onClick={openBulkPinModal}
+                title={`Generate PIN Semester baru secara massal untuk ${bulkTargetLabel}`}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
+                Generate PIN Massal
+              </button>
+            )}
+
             <button
               type="button"
               disabled={!hasAssignedClasses}
@@ -625,7 +724,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               <col className="w-[82px]" />
               <col className="w-[132px]" />
               <col className="w-[168px]" />
-              <col className="w-[228px]" />
+              <col className="w-[180px]" />
             </colgroup>
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500">
@@ -694,70 +793,39 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                       {formatPinUpdatedAt(st.pin_updated_at)}
                     </td>
                     <td className="py-3 pl-3 pr-5 text-right whitespace-nowrap">
-                      {confirmDeleteStudentId === st.id ? (
-                        <div className="inline-flex items-center gap-1.5">
-                          <span className="text-[11px] font-semibold text-red-700">Hapus?</span>
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          disabled={deletingStudentId === st.id}
+                          onClick={() => openEditStudentModal(st)}
+                          className="inline-flex items-center px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                          title="Edit NIS, Nama, atau Kelas"
+                        >
+                          Edit
+                        </button>
+                        {isAdmin && (
                           <button
                             type="button"
                             disabled={deletingStudentId === st.id}
-                            onClick={() => handleDeleteStudent(st.id)}
-                            className="px-2 py-1 text-[11px] font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 rounded cursor-pointer"
+                            onClick={() => openPinModal(st)}
+                            className="inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 hover:bg-blue-100 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                            title="Ubah / Reset PIN Semester"
                           >
-                            {deletingStudentId === st.id ? '...' : 'Ya'}
+                            <KeyRound className="w-3 h-3 shrink-0" aria-hidden="true" />
+                            PIN
                           </button>
-                          <button
-                            type="button"
-                            disabled={deletingStudentId === st.id}
-                            onClick={() => setConfirmDeleteStudentId(null)}
-                            className="px-2 py-1 text-[11px] font-medium text-slate-600 hover:text-slate-900 disabled:opacity-50 cursor-pointer"
-                          >
-                            Batal
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="inline-flex items-center justify-end gap-1.5">
-                          <button
-                            type="button"
-                            disabled={deletingStudentId === st.id}
-                            onClick={() => openEditStudentModal(st)}
-                            className="inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
-                            title="Edit NIS, Nama, atau Kelas"
-                          >
-                            <Pencil className="w-3 h-3 shrink-0" aria-hidden="true" />
-                            Edit
-                          </button>
-                          {isAdmin ? (
-                            <button
-                              type="button"
-                              disabled={deletingStudentId === st.id}
-                              onClick={() => openPinModal(st)}
-                              className="inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 hover:bg-blue-100 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
-                              title="Ubah / Reset PIN Semester"
-                            >
-                              <KeyRound className="w-3 h-3 shrink-0" aria-hidden="true" />
-                              PIN
-                            </button>
-                          ) : (
-                            <span
-                              className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 whitespace-nowrap px-1"
-                              title="Hanya Admin Penanggung Jawab Ujian Semester yang dapat mengubah PIN"
-                            >
-                              <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
-                              PIN: Admin
-                            </span>
-                          )}
-                          <button
-                            type="button"
-                            disabled={deletingStudentId === st.id}
-                            onClick={() => setConfirmDeleteStudentId(st.id)}
-                            className="inline-flex items-center justify-center p-1.5 text-red-600 bg-red-50 border border-red-200 hover:bg-red-100 hover:text-red-700 disabled:opacity-50 rounded-lg transition-colors cursor-pointer"
-                            title="Hapus Siswa"
-                            aria-label={`Hapus ${st.name}`}
-                          >
-                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                          </button>
-                        </div>
-                      )}
+                        )}
+                        <button
+                          type="button"
+                          disabled={deletingStudentId === st.id}
+                          onClick={() => setDeleteTargetStudent(st)}
+                          className="inline-flex items-center justify-center p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-50 rounded-lg transition-colors cursor-pointer"
+                          title="Hapus Siswa"
+                          aria-label={`Hapus ${st.name}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -1491,6 +1559,207 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
         </div>
       )}
 
+      {/* Delete Student Confirmation Modal */}
+      {deleteTargetStudent && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Konfirmasi Hapus Siswa"
+          className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && deletingStudentId === null) {
+              setDeleteTargetStudent(null);
+            }
+          }}
+        >
+          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-lg bg-red-50 border border-red-200 flex items-center justify-center shrink-0">
+                  <Trash2 className="w-4 h-4 text-red-600" aria-hidden="true" />
+                </div>
+                <div>
+                  <h3 className="font-display text-base font-bold text-slate-900">Hapus Data Siswa?</h3>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                    Tindakan ini akan menghapus akun siswa beserta seluruh riwayat sesi dan jawaban ujiannya secara permanen.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={deletingStudentId !== null}
+                onClick={() => setDeleteTargetStudent(null)}
+                className="text-slate-400 hover:text-slate-700 disabled:opacity-50 cursor-pointer shrink-0"
+                aria-label="Tutup konfirmasi hapus"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="mt-4 p-3.5 bg-slate-50 border border-slate-200 rounded-lg text-xs space-y-1">
+              <div className="font-semibold text-slate-900">{deleteTargetStudent.name}</div>
+              <div className="text-slate-600 font-mono">
+                NIS: {deleteTargetStudent.nis} · Kelas {deleteTargetStudent.class_name}
+              </div>
+            </div>
+
+            <div className="mt-5 flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+              <button
+                type="button"
+                disabled={deletingStudentId !== null}
+                onClick={() => setDeleteTargetStudent(null)}
+                className="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 rounded-lg cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={deletingStudentId !== null}
+                onClick={() => handleDeleteStudent(deleteTargetStudent.id)}
+                className="px-4 py-2 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 disabled:opacity-60 rounded-lg cursor-pointer"
+              >
+                {deletingStudentId === deleteTargetStudent.id ? 'Menghapus...' : 'Ya, Hapus Siswa'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Admin Bulk PIN Generation Modal */}
+      {isAdmin && showBulkPinModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Generate PIN Semester Massal"
+          className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !bulkPinRunning) setShowBulkPinModal(false);
+          }}
+        >
+          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden shadow-xl">
+            <div className="px-6 py-4 border-b border-slate-200 flex items-start justify-between gap-4 shrink-0">
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">
+                  <KeyRound className="w-4 h-4 text-amber-700" aria-hidden="true" />
+                </div>
+                <div>
+                  <h3 className="font-display text-base font-bold text-slate-900">Generate PIN Semester Massal</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Target aktif berdasarkan filter kelas: <strong className="text-slate-800">{bulkTargetLabel}</strong>
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={bulkPinRunning}
+                onClick={() => setShowBulkPinModal(false)}
+                className="text-slate-400 hover:text-slate-700 disabled:opacity-50 cursor-pointer"
+                aria-label="Tutup modal generate PIN massal"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {!bulkPinResult ? (
+              <div className="p-6 space-y-4">
+                <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 space-y-1.5">
+                  <p className="font-semibold">Konfirmasi Pembaruan PIN Massal</p>
+                  <p className="leading-relaxed">
+                    Sistem akan membuat PIN 6 digit acak baru untuk <strong>{students.length} siswa</strong> pada{' '}
+                    <strong>{bulkTargetLabel}</strong>. Seluruh PIN lama pada kelompok ini otomatis diganti dan tidak lagi berlaku saat masuk ujian.
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-end gap-2.5 pt-2">
+                  <button
+                    type="button"
+                    disabled={bulkPinRunning}
+                    onClick={() => setShowBulkPinModal(false)}
+                    className="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 rounded-lg cursor-pointer"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkPinRunning || students.length === 0}
+                    onClick={handleRunBulkPin}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-amber-600 hover:bg-amber-700 disabled:opacity-60 rounded-lg cursor-pointer"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${bulkPinRunning ? 'animate-spin' : ''}`} aria-hidden="true" />
+                    {bulkPinRunning ? 'Memproses PIN Baru...' : `Ya, Generate ${students.length} PIN Baru`}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="px-6 py-3 bg-emerald-50 border-b border-emerald-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-emerald-800">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>
+                      {bulkPinResult.updatedCount} PIN Semester baru berhasil dibuat (
+                      {bulkPinResult.className ? `Kelas ${bulkPinResult.className}` : 'Semua Kelas'}).
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleCopyBulkPins}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg cursor-pointer"
+                    >
+                      {copiedBulkPins ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                      {copiedBulkPins ? 'Tersalin' : 'Salin Semua PIN'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDownloadBulkPinsCsv}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      Unduh CSV PIN Baru
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex-1 min-h-0 overflow-y-auto scrollbar-stable">
+                  <table className="w-full text-left border-collapse">
+                    <thead className="sticky top-0 bg-slate-50 border-b border-slate-200">
+                      <tr className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                        <th className="px-4 py-2.5">NIS</th>
+                        <th className="px-4 py-2.5">Nama Siswa</th>
+                        <th className="px-4 py-2.5">Kelas</th>
+                        <th className="px-4 py-2.5">PIN Baru</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-xs">
+                      {bulkPinResult.generatedPins.map((row) => (
+                        <tr key={row.id}>
+                          <td className="px-4 py-2 font-mono text-slate-700 tabular-nums">{row.nis}</td>
+                          <td className="px-4 py-2 font-medium text-slate-900">{row.name}</td>
+                          <td className="px-4 py-2 text-slate-600">Kelas {row.className}</td>
+                          <td className="px-4 py-2 font-mono font-bold text-blue-700 tracking-wider tabular-nums">
+                            {row.pin}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="px-6 py-3.5 border-t border-slate-200 flex justify-end shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setShowBulkPinModal(false)}
+                    className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg cursor-pointer"
+                  >
+                    Selesai &amp; Tutup
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Printable Exam Participant Cards Modal */}
       {showPrintModal && (
         <div
@@ -1502,14 +1771,14 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             if (e.target === e.currentTarget) setShowPrintModal(false);
           }}
         >
-          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-4xl h-[88vh] flex flex-col overflow-hidden shadow-xl">
+          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-5xl h-[88vh] flex flex-col overflow-hidden shadow-xl">
             <div className="px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
               <div>
                 <h3 className="font-display text-base font-bold text-slate-900">
-                  Cetak Kartu Peserta Ujian ({filteredStudents.length} Siswa)
+                  Cetak Kartu Peserta Ujian ({filteredStudents.length} Siswa · {studentCardPages.length} Halaman)
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Tata letak otomatis disesuaikan untuk kertas A4 (2 kolom per baris). Anda dapat mencetak langsung atau menyimpan sebagai PDF.
+                  Tata letak otomatis 9 kartu per halaman A4 (3 kolom × 3 baris), sehingga kartu ke-10 dimulai di halaman berikutnya. Gunakan dialog Cetak / Simpan PDF browser.
                 </p>
               </div>
               <button
@@ -1553,49 +1822,53 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             </div>
 
             <div className="flex-1 min-h-0 overflow-y-auto scrollbar-stable p-6 bg-slate-100">
-              <div
-                id="printable-student-cards"
-                className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 bg-white p-4 rounded-xl border border-slate-200"
-              >
-                {filteredStudents.map((st) => (
+              <div id="printable-student-cards" className="space-y-5">
+                {studentCardPages.map((pageCards, pageIdx) => (
                   <div
-                    key={st.id}
-                    className="print-card-item border border-slate-300 rounded-lg p-3.5 bg-white flex flex-col justify-between gap-2.5"
+                    key={pageIdx}
+                    className="print-card-page bg-white p-4 rounded-xl border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
                   >
-                    <div className="border-b border-slate-200 pb-2 flex items-center justify-between gap-2">
-                      <div>
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-blue-700">
-                          ExamFlow Pro
+                    {pageCards.map((st) => (
+                      <div
+                        key={st.id}
+                        className="print-card-item border border-slate-300 rounded-lg p-3 bg-white flex flex-col justify-between gap-2"
+                      >
+                        <div className="border-b border-slate-200 pb-1.5 flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="text-[9px] font-bold uppercase tracking-wider text-blue-700">
+                              ExamFlow Pro
+                            </div>
+                            <div className="text-[11px] font-bold text-slate-900 leading-tight truncate">
+                              {printCardHeader.trim() || 'Kartu Peserta Ujian Semester'}
+                            </div>
+                          </div>
+                          <span className="text-[10px] font-mono font-bold text-slate-800 border border-slate-300 px-1.5 py-0.5 rounded shrink-0">
+                            Kelas {st.class_name}
+                          </span>
                         </div>
-                        <div className="text-xs font-bold text-slate-900 leading-tight">
-                          {printCardHeader.trim() || 'Kartu Peserta Ujian Semester'}
-                        </div>
-                      </div>
-                      <span className="text-[11px] font-mono font-bold text-slate-800 border border-slate-300 px-2 py-0.5 rounded">
-                        Kelas {st.class_name}
-                      </span>
-                    </div>
 
-                    <div className="grid grid-cols-2 gap-2 text-xs">
-                      <div className="col-span-2">
-                        <div className="text-[10px] text-slate-500">Nama Peserta</div>
-                        <div className="font-bold text-slate-900 truncate">{st.name}</div>
-                      </div>
-                      <div>
-                        <div className="text-[10px] text-slate-500">NIS / No. Ujian</div>
-                        <div className="font-mono font-bold text-slate-900 tabular-nums">{st.nis}</div>
-                      </div>
-                      <div>
-                        <div className="text-[10px] text-slate-500">PIN Semester</div>
-                        <div className="font-mono font-bold text-blue-700 tracking-wider tabular-nums">
-                          {printShowPin ? st.semester_pin || '—' : '••••••'}
+                        <div className="grid grid-cols-2 gap-1.5 text-xs">
+                          <div className="col-span-2">
+                            <div className="text-[9px] text-slate-500">Nama Peserta</div>
+                            <div className="font-bold text-slate-900 truncate text-xs">{st.name}</div>
+                          </div>
+                          <div>
+                            <div className="text-[9px] text-slate-500">NIS / No. Ujian</div>
+                            <div className="font-mono font-bold text-slate-900 tabular-nums text-xs">{st.nis}</div>
+                          </div>
+                          <div>
+                            <div className="text-[9px] text-slate-500">PIN Semester</div>
+                            <div className="font-mono font-bold text-blue-700 tracking-wider tabular-nums text-xs">
+                              {printShowPin ? st.semester_pin || '—' : '••••••'}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="pt-1 border-t border-dashed border-slate-200 text-[9px] text-slate-500 leading-snug">
+                          Gunakan NIS &amp; PIN di atas untuk masuk melalui aplikasi Exambro atau Portal Ujian Siswa.
                         </div>
                       </div>
-                    </div>
-
-                    <div className="pt-1.5 border-t border-dashed border-slate-200 text-[10px] text-slate-500">
-                      Gunakan NIS &amp; PIN di atas untuk masuk melalui aplikasi Exambro atau Portal Ujian Siswa.
-                    </div>
+                    ))}
                   </div>
                 ))}
               </div>

@@ -269,6 +269,25 @@ export const teacherApi = {
     return parseJsonResponse<{ id: number }>(res);
   },
 
+  async addTeacherAssignmentsBulk(
+    token: string,
+    teacherId: number,
+    subjectIds: number[],
+    classIds: number[]
+  ) {
+    const res = await fetch(resolveApiUrl(`/api/admin/teachers/${teacherId}/assignments`), {
+      method: 'POST',
+      headers: buildApiHeaders(token, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ subjectIds, classIds }),
+    });
+    return parseJsonResponse<{
+      success: boolean;
+      createdCount: number;
+      skippedCount: number;
+      totalRequested: number;
+    }>(res);
+  },
+
   async deleteTeacherAssignment(token: string, assignmentId: number) {
     const res = await fetch(resolveApiUrl(`/api/admin/assignments/${assignmentId}`), {
       method: 'DELETE',
@@ -410,6 +429,25 @@ export const teacherApi = {
       body: JSON.stringify(customPin ? { customPin } : {}),
     });
     return parseJsonResponse<{ studentId: number; nis: string; name: string; newPin: string }>(res);
+  },
+
+  async bulkResetStudentPins(token: string, classId?: number) {
+    const res = await fetch(resolveApiUrl('/api/students/reset-pins-bulk'), {
+      method: 'POST',
+      headers: buildApiHeaders(token, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify(classId ? { classId } : {}),
+    });
+    return parseJsonResponse<{
+      updatedCount: number;
+      className: string | null;
+      generatedPins: Array<{
+        id: number;
+        nis: string;
+        name: string;
+        className: string;
+        pin: string;
+      }>;
+    }>(res);
   },
 
   async importStudents(token: string, body: { rawText: string; updateExisting: boolean }) {

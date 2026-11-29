@@ -1717,25 +1717,94 @@ Deno.serve(async (req: Request) => {
         return jsonResponse(req, { error: 'Akses ditolak. Fitur ini khusus Admin Sekolah.' }, 403);
       }
       const targetId = Number(adminTeacherAssignMatch[1]);
-      const { subjectId, classId } = await readJsonBody<{ subjectId?: number; classId?: number }>(req);
-      if (!subjectId || !classId) {
-        return jsonResponse(req, { error: 'Mata pelajaran dan kelas wajib dipilih.' }, 400);
+      const { subjectId, classId, subjectIds, classIds } = await readJsonBody<{
+        subjectId?: number;
+        classId?: number;
+        subjectIds?: number[];
+        classIds?: number[];
+      }>(req);
+
+      const isBulkPayload = Array.isArray(subjectIds) || Array.isArray(classIds);
+      const targetSubjectIds = Array.from(
+        new Set(
+          (Array.isArray(subjectIds) ? subjectIds : subjectId ? [subjectId] : [])
+            .map((id) => Number(id))
+            .filter((id) => Number.isFinite(id) && id > 0)
+        )
+      );
+      const targetClassIds = Array.from(
+        new Set(
+          (Array.isArray(classIds) ? classIds : classId ? [classId] : [])
+            .map((id) => Number(id))
+            .filter((id) => Number.isFinite(id) && id > 0)
+        )
+      );
+
+      if (targetSubjectIds.length === 0 || targetClassIds.length === 0) {
+        return jsonResponse(req, { error: 'Minimal satu mata pelajaran dan satu kelas wajib dipilih.' }, 400);
       }
 
-      const { data, error } = await supabase
+      if (!isBulkPayload && targetSubjectIds.length === 1 && targetClassIds.length === 1) {
+        const { data, error } = await supabase
+          .from('teacher_assignments')
+          .insert({
+            teacher_id: targetId,
+            subject_id: targetSubjectIds[0],
+            class_id: targetClassIds[0],
+          })
+          .select('id')
+          .single();
+
+        if (error || !data) {
+          return jsonResponse(
+            req,
+            { error: 'Penugasan mata pelajaran & kelas tersebut sudah terdaftar untuk guru ini.' },
+            409
+          );
+        }
+        return jsonResponse(req, { id: data.id, createdCount: 1, skippedCount: 0 }, 201);
+      }
+
+      const { data: existingRows } = await supabase
         .from('teacher_assignments')
-        .insert({ teacher_id: targetId, subject_id: Number(subjectId), class_id: Number(classId) })
-        .select('id')
-        .single();
+        .select('subject_id, class_id')
+        .eq('teacher_id', targetId);
 
-      if (error || !data) {
-        return jsonResponse(
-          req,
-          { error: 'Penugasan mata pelajaran & kelas tersebut sudah terdaftar untuk guru ini.' },
-          409
-        );
+      const existingPairs = new Set(
+        (existingRows || []).map((r: { subject_id: number; class_id: number }) => `${r.subject_id}:${r.class_id}`)
+      );
+
+      const rowsToInsert: Array<{ teacher_id: number; subject_id: number; class_id: number }> = [];
+      let skippedCount = 0;
+      for (const sId of targetSubjectIds) {
+        for (const cId of targetClassIds) {
+          if (existingPairs.has(`${sId}:${cId}`)) {
+            skippedCount++;
+          } else {
+            rowsToInsert.push({ teacher_id: targetId, subject_id: sId, class_id: cId });
+          }
+        }
       }
-      return jsonResponse(req, { id: data.id }, 201);
+
+      if (rowsToInsert.length > 0) {
+        const { error } = await supabase
+          .from('teacher_assignments')
+          .upsert(rowsToInsert, { onConflict: 'teacher_id,subject_id,class_id', ignoreDuplicates: true });
+        if (error) {
+          return jsonResponse(req, { error: 'Gagal menyimpan penugasan mapel & kelas.' }, 400);
+        }
+      }
+
+      return jsonResponse(
+        req,
+        {
+          success: true,
+          createdCount: rowsToInsert.length,
+          skippedCount,
+          totalRequested: targetSubjectIds.length * targetClassIds.length,
+        },
+        201
+      );
     }
 
     const adminAssignDeleteMatch = path.match(/^\/admin\/assignments\/(\d+)$/);
@@ -3054,6 +3123,114 @@ Deno.serve(async (req: Request) => {
         nis: student.nis,
         name: student.name,
         newPin,
+      });
+    }
+
+    if (method === 'POST' && path === '/students/reset-pins-bulk') {
+      const auth = await requireTeacherAuth(req, supabase);
+      if (auth.errorResponse) return auth.errorResponse;
+
+      if (auth.teacher!.role !== 'ADMIN') {
+        return jsonResponse(
+          req,
+          {
+            error:
+              'Akses ditolak (HTTP 403). Hanya Admin Penanggung Jawab Ujian Semester yang dapat melakukan generate PIN massal.',
+          },
+          403
+        );
+      }
+
+      const { classId } = await readJsonBody<{ classId?: number | null }>(req);
+      const parsedClassId = classId !== undefined && classId !== null ? Number(classId) : null;
+
+      let className: string | null = null;
+      if (parsedClassId !== null) {
+        if (!Number.isFinite(parsedClassId) || parsedClassId <= 0) {
+          return jsonResponse(req, { error: 'Kelas yang dipilih tidak valid.' }, 400);
+        }
+        const { data: cls } = await supabase
+          .from('classes')
+          .select('id, name')
+          .eq('id', parsedClassId)
+          .maybeSingle();
+        if (!cls) {
+          return jsonResponse(req, { error: 'Kelas yang dipilih tidak ditemukan.' }, 404);
+        }
+        className = cls.name;
+      }
+
+      let studentQuery = supabase
+        .from('students')
+        .select('id, nis, name, class_id, classes(name, grade_level)')
+        .order('name', { ascending: true });
+      if (parsedClassId !== null) {
+        studentQuery = studentQuery.eq('class_id', parsedClassId);
+      }
+
+      const { data: rows, error: fetchErr } = await studentQuery;
+      if (fetchErr) {
+        return jsonResponse(req, { error: 'Gagal memuat daftar siswa target.' }, 500);
+      }
+
+      const targetStudents = (rows || []).map((r: Record<string, unknown>) => {
+        const clsObj = r.classes as { name?: string; grade_level?: number } | null;
+        return {
+          id: Number(r.id),
+          nis: String(r.nis),
+          name: String(r.name),
+          className: clsObj?.name || '',
+          gradeLevel: clsObj?.grade_level ?? 0,
+        };
+      });
+
+      targetStudents.sort(
+        (a, b) => a.gradeLevel - b.gradeLevel || a.className.localeCompare(b.className) || a.name.localeCompare(b.name)
+      );
+
+      if (targetStudents.length === 0) {
+        return jsonResponse(req, { error: 'Tidak ada siswa pada filter kelas yang dipilih.' }, 400);
+      }
+
+      const keyMaterial = await getPinKeyMaterial(supabase);
+      const nowIso = new Date().toISOString();
+      const generatedPins: Array<{ id: number; nis: string; name: string; className: string; pin: string }> = [];
+
+      const batchSize = 20;
+      for (let i = 0; i < targetStudents.length; i += batchSize) {
+        const chunk = targetStudents.slice(i, i + batchSize);
+        await Promise.all(
+          chunk.map(async (st) => {
+            const newPin = generateSemesterPin();
+            const pinHash = hashSecret(newPin);
+            const pinEncrypted = encryptTextWithKey(newPin, keyMaterial);
+            await supabase
+              .from('students')
+              .update({
+                pin_hash: pinHash,
+                pin_encrypted: pinEncrypted,
+                pin_updated_at: nowIso,
+              })
+              .eq('id', st.id);
+            generatedPins.push({
+              id: st.id,
+              nis: st.nis,
+              name: st.name,
+              className: st.className,
+              pin: newPin,
+            });
+          })
+        );
+      }
+
+      generatedPins.sort(
+        (a, b) => a.className.localeCompare(b.className) || a.name.localeCompare(b.name)
+      );
+
+      return jsonResponse(req, {
+        updatedCount: generatedPins.length,
+        className,
+        generatedPins,
       });
     }
 

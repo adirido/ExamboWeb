@@ -91,10 +91,10 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
   } | null>(null);
   const [copiedCredential, setCopiedCredential] = useState(false);
 
-  // Assign Subject/Class Modal
+  // Assign Subject/Class Modal (Multi-select)
   const [assignTarget, setAssignTarget] = useState<TeacherAccountRecord | null>(null);
-  const [assignSubjectId, setAssignSubjectId] = useState<number>(contextSubjects[0]?.id || 1);
-  const [assignClassId, setAssignClassId] = useState<number>(classes[0]?.id || 1);
+  const [assignSubjectIds, setAssignSubjectIds] = useState<number[]>([]);
+  const [assignClassIds, setAssignClassIds] = useState<number[]>([]);
   const [assignError, setAssignError] = useState<string | null>(null);
   const [savingAssign, setSavingAssign] = useState(false);
 
@@ -179,18 +179,6 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
     loadSubjects();
     loadClasses();
   }, [token]);
-
-  useEffect(() => {
-    if (subjects.length > 0 && !subjects.some((s) => s.id === assignSubjectId)) {
-      setAssignSubjectId(subjects[0].id);
-    }
-  }, [subjects]);
-
-  useEffect(() => {
-    if (classes.length > 0 && !classes.some((c) => c.id === assignClassId)) {
-      setAssignClassId(classes[0].id);
-    }
-  }, [classes]);
 
   useEffect(() => {
     const anyModalOpen =
@@ -348,19 +336,45 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
   function openAssignModal(t: TeacherAccountRecord) {
     setAssignTarget(t);
     setAssignError(null);
-    if (subjects[0]) setAssignSubjectId(subjects[0].id);
-    if (classes[0]) setAssignClassId(classes[0].id);
+    setAssignSubjectIds([]);
+    setAssignClassIds([]);
+  }
+
+  function toggleAssignSubject(id: number) {
+    setAssignSubjectIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  }
+
+  function toggleAssignClass(id: number) {
+    setAssignClassIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   }
 
   async function handleAddAssignment(e: React.FormEvent) {
     e.preventDefault();
     if (!assignTarget || savingAssign) return;
+    if (assignSubjectIds.length === 0 || assignClassIds.length === 0) {
+      setAssignError('Pilih minimal 1 mata pelajaran dan 1 kelas.');
+      return;
+    }
     setSavingAssign(true);
     setAssignError(null);
     try {
-      await teacherApi.addTeacherAssignmentFor(token, assignTarget.id, assignSubjectId, assignClassId);
+      const res = await teacherApi.addTeacherAssignmentsBulk(
+        token,
+        assignTarget.id,
+        assignSubjectIds,
+        assignClassIds
+      );
+      const teacherName = assignTarget.name;
       setAssignTarget(null);
-      toast.success(`Penugasan mapel/kelas ditambahkan untuk ${assignTarget.name}.`);
+      if (res.createdCount === 0) {
+        toast.info(`Semua kombinasi mapel & kelas yang dipilih sudah ditugaskan sebelumnya untuk ${teacherName}.`);
+      } else if (res.skippedCount > 0) {
+        toast.success(
+          `${res.createdCount} penugasan baru ditambahkan untuk ${teacherName} (${res.skippedCount} sudah ada dilewati).`
+        );
+      } else {
+        toast.success(`${res.createdCount} penugasan mapel/kelas ditambahkan untuk ${teacherName}.`);
+      }
       await loadTeachers();
       await onContextChanged();
     } catch (err) {
@@ -1383,91 +1397,189 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
         </div>
       )}
 
-      {/* Modal Penugasan Mapel & Kelas */}
-      {assignTarget && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Tugaskan Mapel dan Kelas"
-          className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget && !savingAssign) setAssignTarget(null);
-          }}
-        >
-          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-6 shadow-xl">
-            <div className="flex items-center justify-between mb-3">
-              <div>
-                <h3 className="font-display text-base font-bold text-slate-900">Tugaskan Mapel &amp; Kelas</h3>
-                <p className="text-xs text-slate-500 mt-0.5">{assignTarget.name}</p>
-              </div>
-              <button
-                type="button"
-                disabled={savingAssign}
-                onClick={() => setAssignTarget(null)}
-                className="text-slate-400 hover:text-slate-700 disabled:opacity-50 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {assignError && (
-              <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-xs font-medium text-red-700">
-                {assignError}
-              </div>
-            )}
-
-            <form onSubmit={handleAddAssignment} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Mata Pelajaran</label>
-                <select
-                  value={assignSubjectId}
-                  onChange={(e) => setAssignSubjectId(Number(e.target.value))}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
-                >
-                  {subjects.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} ({s.code})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Kelas</label>
-                <select
-                  value={assignClassId}
-                  onChange={(e) => setAssignClassId(Number(e.target.value))}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
-                >
-                  {classes.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      Kelas {c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-100">
+      {/* Modal Penugasan Mapel & Kelas (Multi-Select) */}
+      {assignTarget && (() => {
+        const existingKeys = new Set(
+          (assignTarget.assignments || []).map((a) => `${a.subject_id}-${a.class_id}`)
+        );
+        const totalPairs = assignSubjectIds.length * assignClassIds.length;
+        let newPairsCount = 0;
+        for (const sid of assignSubjectIds) {
+          for (const cid of assignClassIds) {
+            if (!existingKeys.has(`${sid}-${cid}`)) newPairsCount++;
+          }
+        }
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Tugaskan Mapel dan Kelas"
+            className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget && !savingAssign) setAssignTarget(null);
+            }}
+          >
+            <div className="bg-white border border-slate-200 rounded-xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden shadow-xl">
+              <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
+                <div>
+                  <h3 className="font-display text-base font-bold text-slate-900">Tugaskan Mapel &amp; Kelas</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">{assignTarget.name}</p>
+                </div>
                 <button
                   type="button"
                   disabled={savingAssign}
                   onClick={() => setAssignTarget(null)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 disabled:opacity-50 cursor-pointer"
+                  className="text-slate-400 hover:text-slate-700 disabled:opacity-50 cursor-pointer"
                 >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingAssign}
-                  className="px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg cursor-pointer"
-                >
-                  {savingAssign ? 'Menyimpan...' : 'Simpan Penugasan'}
+                  <X className="w-5 h-5" />
                 </button>
               </div>
-            </form>
+
+              <form onSubmit={handleAddAssignment} className="p-6 space-y-4 overflow-y-auto">
+                {assignError && (
+                  <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs font-medium text-red-700">
+                    {assignError}
+                  </div>
+                )}
+
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="text-xs font-semibold text-slate-700">
+                      Mata Pelajaran ({assignSubjectIds.length} dipilih)
+                    </label>
+                    <div className="flex items-center gap-2 text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => setAssignSubjectIds(subjects.map((s) => s.id))}
+                        className="font-semibold text-blue-700 hover:underline cursor-pointer"
+                      >
+                        Pilih Semua
+                      </button>
+                      {assignSubjectIds.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setAssignSubjectIds([])}
+                          className="font-medium text-slate-500 hover:text-slate-800 cursor-pointer"
+                        >
+                          Reset
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="max-h-36 overflow-y-auto border border-slate-200 rounded-lg p-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5 bg-slate-50">
+                    {subjects.map((s) => {
+                      const checked = assignSubjectIds.includes(s.id);
+                      return (
+                        <label
+                          key={s.id}
+                          className={`flex items-center gap-2 px-2.5 py-1.5 rounded-md border text-xs cursor-pointer transition-colors ${
+                            checked
+                              ? 'bg-blue-50 border-blue-300 text-blue-900 font-semibold'
+                              : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleAssignSubject(s.id)}
+                            className="rounded border-slate-300 text-blue-700 shrink-0"
+                          />
+                          <span className="truncate">
+                            {s.name} <span className="text-[10px] text-slate-500">({s.code})</span>
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="text-xs font-semibold text-slate-700">
+                      Kelas ({assignClassIds.length} dipilih)
+                    </label>
+                    <div className="flex items-center gap-2 text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => setAssignClassIds(classesList.map((c) => c.id))}
+                        className="font-semibold text-blue-700 hover:underline cursor-pointer"
+                      >
+                        Pilih Semua
+                      </button>
+                      {assignClassIds.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setAssignClassIds([])}
+                          className="font-medium text-slate-500 hover:text-slate-800 cursor-pointer"
+                        >
+                          Reset
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="max-h-36 overflow-y-auto border border-slate-200 rounded-lg p-2 grid grid-cols-2 sm:grid-cols-3 gap-1.5 bg-slate-50">
+                    {classesList.map((c) => {
+                      const checked = assignClassIds.includes(c.id);
+                      return (
+                        <label
+                          key={c.id}
+                          className={`flex items-center gap-2 px-2.5 py-1.5 rounded-md border text-xs cursor-pointer transition-colors ${
+                            checked
+                              ? 'bg-blue-50 border-blue-300 text-blue-900 font-semibold'
+                              : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleAssignClass(c.id)}
+                            className="rounded border-slate-300 text-blue-700 shrink-0"
+                          />
+                          <span className="truncate">Kelas {c.name}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-[11px] text-slate-600">
+                  {totalPairs === 0 ? (
+                    <span>Centang minimal 1 mata pelajaran dan 1 kelas untuk menambahkan penugasan.</span>
+                  ) : (
+                    <span>
+                      Total <strong>{totalPairs}</strong> kombinasi dipilih ·{' '}
+                      <strong className="text-blue-700">{newPairsCount} penugasan baru</strong> akan ditambahkan
+                      {totalPairs - newPairsCount > 0 ? ` (${totalPairs - newPairsCount} sudah ada dilewati)` : ''}.
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-100">
+                  <button
+                    type="button"
+                    disabled={savingAssign}
+                    onClick={() => setAssignTarget(null)}
+                    className="px-4 py-2 text-xs font-semibold text-slate-600 disabled:opacity-50 cursor-pointer"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingAssign || assignSubjectIds.length === 0 || assignClassIds.length === 0}
+                    className="px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg cursor-pointer"
+                  >
+                    {savingAssign
+                      ? 'Menyimpan...'
+                      : newPairsCount > 0
+                        ? `Simpan (${newPairsCount} Penugasan)`
+                        : 'Simpan Penugasan'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Modal Import CSV Guru */}
       {showImportModal && (

@@ -12,7 +12,6 @@ import {
   X,
   ShieldAlert,
   BookOpen,
-  Pencil,
   Search,
 } from 'lucide-react';
 import { teacherApi } from '../api';
@@ -105,7 +104,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
   const [maxViolations, setMaxViolations] = useState(3);
   const [shuffleQuestions, setShuffleQuestions] = useState(true);
   const [shuffleOptions, setShuffleOptions] = useState(true);
-  const [isActive, setIsActive] = useState(true);
+  const [isActive, setIsActive] = useState(false);
   const [cloneFromPackageId, setCloneFromPackageId] = useState<number | ''>('');
   const [creating, setCreating] = useState(false);
 
@@ -124,6 +123,11 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
   const [editIsActive, setEditIsActive] = useState(true);
   const [savingEdit, setSavingEdit] = useState(false);
 
+  // Quick Proctor Modal state (Admin-only)
+  const [proctorTargetPkg, setProctorTargetPkg] = useState<ExamPackage | null>(null);
+  const [quickProctorId, setQuickProctorId] = useState<number | null>(null);
+  const [savingProctor, setSavingProctor] = useState(false);
+
   const createModalClasses = isAdmin
     ? classes
     : classes.filter((c) => assignments.some((a) => a.subject_id === subjectId && a.class_id === c.id));
@@ -133,16 +137,28 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
     : classes.filter((c) => assignments.some((a) => a.subject_id === editSubjectId && a.class_id === c.id));
 
   useEffect(() => {
-    if (!showCreateModal && !editingPackage && !qrModalData && confirmDeleteId === null && confirmRotateId === null) return;
+    if (
+      !showCreateModal &&
+      !editingPackage &&
+      !proctorTargetPkg &&
+      !qrModalData &&
+      confirmDeleteId === null &&
+      confirmRotateId === null
+    )
+      return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (creating || savingEdit) return;
+        if (creating || savingEdit || savingProctor) return;
         if (showCreateModal) {
           setShowCreateModal(false);
           return;
         }
         if (editingPackage) {
           setEditingPackage(null);
+          return;
+        }
+        if (proctorTargetPkg) {
+          setProctorTargetPkg(null);
           return;
         }
         if (qrModalData) {
@@ -155,7 +171,17 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showCreateModal, editingPackage, qrModalData, creating, savingEdit, confirmDeleteId, confirmRotateId]);
+  }, [
+    showCreateModal,
+    editingPackage,
+    proctorTargetPkg,
+    qrModalData,
+    creating,
+    savingEdit,
+    savingProctor,
+    confirmDeleteId,
+    confirmRotateId,
+  ]);
 
   const filtered = packages.filter((p) => {
     if (filterClass !== 'ALL' && String(p.class_id) !== filterClass) return false;
@@ -247,6 +273,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
     setExamDate('');
     setKkm(75);
     setProctorsByClass({});
+    setIsActive(false);
     setCloneFromPackageId('');
     setShowCreateModal(true);
   }
@@ -346,6 +373,38 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
       toast.error(err instanceof Error ? err.message : 'Gagal memperbarui paket ujian.');
     } finally {
       setSavingEdit(false);
+    }
+  }
+
+  function openProctorModal(pkg: ExamPackage) {
+    if (!isAdmin) return;
+    setConfirmDeleteId(null);
+    setConfirmRotateId(null);
+    setProctorTargetPkg(pkg);
+    setQuickProctorId(pkg.proctor_id ?? null);
+  }
+
+  async function handleSaveQuickProctor(e: React.FormEvent) {
+    e.preventDefault();
+    if (!isAdmin || !proctorTargetPkg || savingProctor) return;
+    setSavingProctor(true);
+    try {
+      await teacherApi.updatePackage(token, proctorTargetPkg.id, {
+        proctorId: quickProctorId,
+      });
+      const chosenTeacher = teachers.find((t) => t.id === quickProctorId);
+      const pkgTitle = proctorTargetPkg.title;
+      setProctorTargetPkg(null);
+      await onRefresh();
+      toast.success(
+        chosenTeacher
+          ? `Pengawas "${pkgTitle}" ditugaskan ke ${chosenTeacher.name}.`
+          : `Penugasan pengawas untuk "${pkgTitle}" dikosongkan.`
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Gagal memperbarui pengawas paket.');
+    } finally {
+      setSavingProctor(false);
     }
   }
 
@@ -470,14 +529,32 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                       )}
                     </div>
 
-                    <span
-                      className={`inline-flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap shrink-0 ${
-                        isPkgActive ? 'text-emerald-700' : 'text-slate-500'
-                      }`}
-                    >
-                      <Power className="w-3.5 h-3.5" aria-hidden="true" />
-                      {isPkgActive ? 'Aktif' : 'Nonaktif'}
-                    </span>
+                    {!isProctorOnly ? (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleToggleActive(pkg)}
+                        title={isPkgActive ? 'Klik untuk menonaktifkan paket ujian' : 'Klik untuk mengaktifkan paket ujian'}
+                        aria-label={isPkgActive ? `Nonaktifkan paket ${pkg.title}` : `Aktifkan paket ${pkg.title}`}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50 ${
+                          isPkgActive
+                            ? 'text-emerald-700 bg-emerald-50 border-emerald-200 hover:bg-emerald-100'
+                            : 'text-slate-600 bg-slate-100 border-slate-200 hover:bg-slate-200'
+                        }`}
+                      >
+                        <Power className="w-3.5 h-3.5" aria-hidden="true" />
+                        {isPkgActive ? 'Aktif' : 'Nonaktif'}
+                      </button>
+                    ) : (
+                      <span
+                        className={`inline-flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap shrink-0 ${
+                          isPkgActive ? 'text-emerald-700' : 'text-slate-500'
+                        }`}
+                      >
+                        <Power className="w-3.5 h-3.5" aria-hidden="true" />
+                        {isPkgActive ? 'Aktif' : 'Nonaktif'}
+                      </span>
+                    )}
                   </div>
 
                   <h3 className="font-display text-base font-bold text-slate-900">{pkg.title}</h3>
@@ -489,9 +566,24 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                     <span aria-hidden="true">·</span>
                     <span>
                       Pengawas:{' '}
-                      <strong className={`font-semibold ${pkg.proctor_name ? 'text-slate-700' : 'text-amber-700'}`}>
-                        {pkg.proctor_name || 'Belum ditugaskan'}
-                      </strong>
+                      {isAdmin ? (
+                        <button
+                          type="button"
+                          onClick={() => openProctorModal(pkg)}
+                          title={pkg.proctor_name ? 'Klik untuk mengganti guru pengawas' : 'Klik untuk memilih guru pengawas'}
+                          className={`font-semibold underline decoration-dotted underline-offset-2 transition-colors cursor-pointer ${
+                            pkg.proctor_name
+                              ? 'text-slate-700 hover:text-blue-700'
+                              : 'text-amber-700 hover:text-amber-900'
+                          }`}
+                        >
+                          {pkg.proctor_name || 'Belum ditugaskan'}
+                        </button>
+                      ) : (
+                        <strong className={`font-semibold ${pkg.proctor_name ? 'text-slate-700' : 'text-amber-700'}`}>
+                          {pkg.proctor_name || 'Belum ditugaskan'}
+                        </strong>
+                      )}
                     </span>
                     {pkg.exam_date && (
                       <>
@@ -589,32 +681,16 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                       <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
                       Tampilkan QR
                     </button>
-
-                    {!isProctorOnly && (
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => handleToggleActive(pkg)}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                          isPkgActive
-                            ? 'text-amber-700 bg-amber-50 border-amber-200 hover:bg-amber-100'
-                            : 'text-emerald-700 bg-emerald-50 border-emerald-200 hover:bg-emerald-100'
-                        }`}
-                      >
-                        <Power className="w-3.5 h-3.5" aria-hidden="true" />
-                        {isPkgActive ? 'Nonaktifkan' : 'Aktifkan'}
-                      </button>
-                    )}
                   </div>
                 </div>
 
                 {/* Action Footer */}
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
-                  <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+                  <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 min-w-0">
                     <button
                       type="button"
                       onClick={() => onOpenMonitoring(pkg.id)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <Activity className="w-3.5 h-3.5" aria-hidden="true" />
                       Live Monitoring
@@ -623,7 +699,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onOpenQuestions(pkg.id)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium text-slate-700 border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
                         Bank Soal ({pkg.question_count})
@@ -632,7 +708,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onOpenRecap(pkg.id)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium text-slate-700 border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <FileText className="w-3.5 h-3.5" aria-hidden="true" />
                       {isProctorOnly ? 'Status Selesai' : 'Rekap Nilai'}
@@ -641,13 +717,13 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
 
                   {!isProctorOnly && (
                     confirmDeleteId === pkg.id ? (
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs text-red-700 font-medium">Hapus paket?</span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="text-[11px] text-red-700 font-medium whitespace-nowrap">Hapus?</span>
                         <button
                           type="button"
                           disabled={isBusy}
                           onClick={() => handleDelete(pkg.id)}
-                          className="px-2.5 py-1 text-xs font-semibold text-white bg-red-600 rounded hover:bg-red-700 disabled:opacity-50 cursor-pointer"
+                          className="px-2 py-1 text-[11px] font-semibold text-white bg-red-600 rounded hover:bg-red-700 disabled:opacity-50 cursor-pointer"
                         >
                           {isBusy ? '...' : 'Ya'}
                         </button>
@@ -655,21 +731,20 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                           type="button"
                           disabled={isBusy}
                           onClick={() => setConfirmDeleteId(null)}
-                          className="px-2.5 py-1 text-xs font-medium text-slate-600 hover:text-slate-900 disabled:opacity-50 cursor-pointer"
+                          className="px-2 py-1 text-[11px] font-medium text-slate-600 hover:text-slate-900 disabled:opacity-50 cursor-pointer"
                         >
                           Batal
                         </button>
                       </div>
                     ) : (
-                      <div className="flex items-center gap-1">
+                      <div className="flex items-center gap-1 shrink-0">
                         <button
                           type="button"
                           disabled={isBusy}
                           onClick={() => openEditModal(pkg)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-blue-700 hover:bg-blue-50 disabled:opacity-50 rounded-lg transition-colors cursor-pointer"
+                          className="px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 hover:text-blue-700 hover:bg-blue-50 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                           title="Edit Paket Ujian"
                         >
-                          <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
                           Edit
                         </button>
                         <button
@@ -679,8 +754,9 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                             setConfirmRotateId(null);
                             setConfirmDeleteId(pkg.id);
                           }}
-                          className="p-1.5 text-slate-400 hover:text-red-600 disabled:opacity-50 transition-colors cursor-pointer"
+                          className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg disabled:opacity-50 transition-colors shrink-0 cursor-pointer"
                           title="Hapus Paket Ujian"
+                          aria-label={`Hapus paket ${pkg.title}`}
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -1166,25 +1242,99 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
         </div>
       )}
 
+      {/* Quick Proctor Assignment Modal (Admin-only) */}
+      {isAdmin && proctorTargetPkg && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Pilih Guru Pengawas ${proctorTargetPkg.title}`}
+          className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !savingProctor) setProctorTargetPkg(null);
+          }}
+        >
+          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-5 shadow-xl">
+            <div className="flex items-start justify-between gap-3 mb-3">
+              <div>
+                <h3 className="font-display text-base font-bold text-slate-900">Tugaskan Guru Pengawas</h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {proctorTargetPkg.title} · {proctorTargetPkg.subject_name} · Kelas {proctorTargetPkg.class_name}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={savingProctor}
+                onClick={() => setProctorTargetPkg(null)}
+                className="text-slate-400 hover:text-slate-700 disabled:opacity-50 cursor-pointer"
+                aria-label="Tutup modal pengawas"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveQuickProctor} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Pilih Guru Pengawas Ruang
+                </label>
+                <select
+                  value={quickProctorId ?? ''}
+                  onChange={(e) => setQuickProctorId(e.target.value ? Number(e.target.value) : null)}
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                >
+                  <option value="">Belum ditugaskan (Kosongkan)</option>
+                  {teachers.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name} ({t.nip})
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[11px] text-slate-500 mt-1.5">
+                  Guru pengawas yang dipilih dapat memantau Live Monitoring, token masuk, serta rekap selesai kelas ini.
+                </p>
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  disabled={savingProctor}
+                  onClick={() => setProctorTargetPkg(null)}
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 disabled:opacity-50 cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingProctor}
+                  className="px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-60 rounded-lg cursor-pointer"
+                >
+                  {savingProctor ? 'Menyimpan...' : 'Simpan Pengawas'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Direct Student Exam QR Modal */}
       {qrModalData && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label={`QR Code Ujian ${qrModalData.title}`}
-          className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-3 sm:p-4"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setQrModalData(null);
           }}
         >
-          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-6">
-            <div className="flex items-start justify-between gap-4 mb-4">
+          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-4 sm:p-5 max-h-[92vh] overflow-y-auto shadow-xl">
+            <div className="flex items-start justify-between gap-3 mb-2.5">
               <div>
-                <p className="text-xs text-slate-500">
+                <p className="text-[11px] text-slate-500">
                   {qrModalData.subjectName} · Kelas {qrModalData.className}
                   {qrModalData.examDate ? ` · ${qrModalData.examDate}` : ''}
                 </p>
-                <h3 className="font-display text-base font-bold text-slate-900 mt-0.5">{qrModalData.title}</h3>
+                <h3 className="font-display text-sm sm:text-base font-bold text-slate-900 mt-0.5">{qrModalData.title}</h3>
                 {(qrModalData.teacherName || qrModalData.proctorName) && (
                   <p className="text-[11px] text-slate-500 mt-0.5">
                     {qrModalData.teacherName ? `Guru: ${qrModalData.teacherName}` : ''}
@@ -1198,52 +1348,52 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
               </button>
             </div>
 
-            <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 flex flex-col items-center">
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex flex-col items-center">
               <img
                 src={qrModalData.qrDataUrl}
                 alt={`QR Code untuk ${qrModalData.title}`}
-                className="w-56 h-56 rounded-lg bg-white p-2 border border-slate-200"
+                className="w-40 h-40 rounded-lg bg-white p-1.5 border border-slate-200"
                 referrerPolicy="no-referrer"
               />
 
-              <div className="mt-4 w-full bg-white border border-slate-200 rounded-lg px-4 py-3 flex items-center justify-between gap-3">
+              <div className="mt-2.5 w-full bg-white border border-slate-200 rounded-lg px-3.5 py-2 flex items-center justify-between gap-2.5">
                 <div>
-                  <div className="text-[11px] font-medium text-slate-500">Token Ujian (Ketik Manual)</div>
-                  <div className="font-mono text-2xl font-bold tracking-widest text-slate-900 tabular-nums mt-0.5">
+                  <div className="text-[10px] font-medium text-slate-500">Token Ujian (Ketik Manual)</div>
+                  <div className="font-mono text-xl font-bold tracking-widest text-slate-900 tabular-nums">
                     {qrModalData.currentToken}
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => copyText(qrModalData.currentToken, -98)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {copiedId === -98 ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                   {copiedId === -98 ? 'Tersalin' : 'Salin Token'}
                 </button>
               </div>
 
-              <p className="text-xs font-semibold text-slate-800 mt-3 text-center">
+              <p className="text-[11px] font-semibold text-slate-800 mt-2 text-center">
                 Pindai QR untuk Membuka Langsung Ruang Soal Siswa
               </p>
-              <p className="text-[11px] text-slate-500 text-center mt-1 leading-relaxed">
-                QR mengarahkan siswa langsung ke halaman ujian dengan Token terisi otomatis. Siswa cukup memasukkan NIS dan PIN Semester untuk masuk ke soal.
+              <p className="text-[11px] text-slate-500 text-center mt-0.5 leading-snug">
+                Token terisi otomatis setelah pindai QR. Siswa cukup memasukkan NIS dan PIN Semester.
               </p>
             </div>
 
-            <div className="mt-4 space-y-2">
+            <div className="mt-3 space-y-1.5">
               <div className="text-[11px] font-semibold text-slate-600">Link Langsung Ruang Soal Siswa</div>
               <div className="flex items-center gap-2">
                 <input
                   type="text"
                   readOnly
                   value={qrModalData.studentExamUrl}
-                  className="flex-1 px-3 py-1.5 text-[11px] font-mono bg-slate-50 border border-slate-200 rounded-lg text-slate-700 truncate"
+                  className="flex-1 px-2.5 py-1.5 text-[11px] font-mono bg-slate-50 border border-slate-200 rounded-lg text-slate-700 truncate"
                 />
                 <button
                   type="button"
                   onClick={() => copyText(qrModalData.studentExamUrl, -99)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {copiedId === -99 ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                   {copiedId === -99 ? 'Tersalin' : 'Salin Link'}
@@ -1251,11 +1401,11 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
               </div>
             </div>
 
-            <div className="mt-5 flex justify-end">
+            <div className="mt-3.5 flex justify-end">
               <button
                 type="button"
                 onClick={() => setQrModalData(null)}
-                className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 cursor-pointer"
+                className="px-4 py-1.5 text-xs font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 cursor-pointer"
               >
                 Tutup
               </button>

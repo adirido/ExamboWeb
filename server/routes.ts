@@ -923,20 +923,77 @@ export function createApiRouter(): express.Router {
     (req: AuthenticatedTeacherRequest, res: Response) => {
       if (!requireAdminRole(req, res)) return;
       const targetId = Number(req.params.id);
-      const { subjectId, classId } = req.body as { subjectId?: number; classId?: number };
-      if (!subjectId || !classId) {
-        res.status(400).json({ error: 'Mata pelajaran dan kelas wajib dipilih.' });
+      const { subjectId, classId, subjectIds, classIds } = req.body as {
+        subjectId?: number;
+        classId?: number;
+        subjectIds?: number[];
+        classIds?: number[];
+      };
+
+      const isBulkPayload = Array.isArray(subjectIds) || Array.isArray(classIds);
+      const targetSubjectIds = Array.from(
+        new Set(
+          (Array.isArray(subjectIds) ? subjectIds : subjectId ? [subjectId] : [])
+            .map((id) => Number(id))
+            .filter((id) => Number.isFinite(id) && id > 0)
+        )
+      );
+      const targetClassIds = Array.from(
+        new Set(
+          (Array.isArray(classIds) ? classIds : classId ? [classId] : [])
+            .map((id) => Number(id))
+            .filter((id) => Number.isFinite(id) && id > 0)
+        )
+      );
+
+      if (targetSubjectIds.length === 0 || targetClassIds.length === 0) {
+        res.status(400).json({ error: 'Minimal satu mata pelajaran dan satu kelas wajib dipilih.' });
         return;
       }
 
-      try {
-        const info = db
-          .prepare('INSERT INTO teacher_assignments (teacher_id, subject_id, class_id) VALUES (?, ?, ?)')
-          .run(targetId, Number(subjectId), Number(classId));
-        res.status(201).json({ id: Number(info.lastInsertRowid) });
-      } catch {
-        res.status(409).json({ error: 'Penugasan mata pelajaran & kelas tersebut sudah terdaftar untuk guru ini.' });
+      const targetTeacher = db.prepare('SELECT id FROM teachers WHERE id = ?').get(targetId) as
+        | { id: number }
+        | undefined;
+      if (!targetTeacher) {
+        res.status(404).json({ error: 'Akun guru tidak ditemukan.' });
+        return;
       }
+
+      if (!isBulkPayload && targetSubjectIds.length === 1 && targetClassIds.length === 1) {
+        try {
+          const info = db
+            .prepare('INSERT INTO teacher_assignments (teacher_id, subject_id, class_id) VALUES (?, ?, ?)')
+            .run(targetId, targetSubjectIds[0], targetClassIds[0]);
+          res.status(201).json({ id: Number(info.lastInsertRowid), createdCount: 1, skippedCount: 0 });
+        } catch {
+          res.status(409).json({ error: 'Penugasan mata pelajaran & kelas tersebut sudah terdaftar untuk guru ini.' });
+        }
+        return;
+      }
+
+      const insertStmt = db.prepare(
+        'INSERT OR IGNORE INTO teacher_assignments (teacher_id, subject_id, class_id) VALUES (?, ?, ?)'
+      );
+      let createdCount = 0;
+      let skippedCount = 0;
+
+      const runBulkAssign = db.transaction(() => {
+        for (const sId of targetSubjectIds) {
+          for (const cId of targetClassIds) {
+            const info = insertStmt.run(targetId, sId, cId);
+            if (info.changes > 0) createdCount++;
+            else skippedCount++;
+          }
+        }
+      });
+
+      runBulkAssign();
+      res.status(201).json({
+        success: true,
+        createdCount,
+        skippedCount,
+        totalRequested: targetSubjectIds.length * targetClassIds.length,
+      });
     }
   );
 
@@ -2339,6 +2396,88 @@ export function createApiRouter(): express.Router {
 
   router.post('/students/:id/reset-pin', requireTeacherAuth, handleAdminUpdatePin);
   router.put('/students/:id/pin', requireTeacherAuth, handleAdminUpdatePin);
+
+  router.post('/students/reset-pins-bulk', requireTeacherAuth, (req: AuthenticatedTeacherRequest, res: Response) => {
+    if (req.teacher!.role !== 'ADMIN') {
+      res.status(403).json({
+        error: 'Akses ditolak (HTTP 403). Hanya Admin Penanggung Jawab Ujian Semester yang dapat melakukan generate PIN massal.',
+      });
+      return;
+    }
+
+    const { classId } = (req.body || {}) as { classId?: number | null };
+    const parsedClassId = classId !== undefined && classId !== null ? Number(classId) : null;
+
+    let className: string | null = null;
+    if (parsedClassId !== null) {
+      if (!Number.isFinite(parsedClassId) || parsedClassId <= 0) {
+        res.status(400).json({ error: 'Kelas yang dipilih tidak valid.' });
+        return;
+      }
+      const cls = db.prepare('SELECT id, name FROM classes WHERE id = ?').get(parsedClassId) as
+        | { id: number; name: string }
+        | undefined;
+      if (!cls) {
+        res.status(404).json({ error: 'Kelas yang dipilih tidak ditemukan.' });
+        return;
+      }
+      className = cls.name;
+    }
+
+    const targetStudents = (parsedClassId !== null
+      ? db
+          .prepare(
+            `SELECT st.id, st.nis, st.name, c.name AS class_name
+             FROM students st
+             JOIN classes c ON c.id = st.class_id
+             WHERE st.class_id = ?
+             ORDER BY st.name ASC`
+          )
+          .all(parsedClassId)
+      : db
+          .prepare(
+            `SELECT st.id, st.nis, st.name, c.name AS class_name
+             FROM students st
+             JOIN classes c ON c.id = st.class_id
+             ORDER BY c.grade_level ASC, c.name ASC, st.name ASC`
+          )
+          .all()) as Array<{ id: number; nis: string; name: string; class_name: string }>;
+
+    if (targetStudents.length === 0) {
+      res.status(400).json({ error: 'Tidak ada siswa pada filter kelas yang dipilih.' });
+      return;
+    }
+
+    const keyMaterial = getPinKeyMaterial();
+    const updateStmt = db.prepare(
+      `UPDATE students SET pin_hash = ?, pin_encrypted = ?, pin_updated_at = datetime('now') WHERE id = ?`
+    );
+    const generatedPins: Array<{ id: number; nis: string; name: string; className: string; pin: string }> = [];
+
+    const runBulkReset = db.transaction(() => {
+      for (const st of targetStudents) {
+        const newPin = generateSemesterPin();
+        const pinHash = hashSecret(newPin);
+        const pinEncrypted = encryptTextWithKey(newPin, keyMaterial);
+        updateStmt.run(pinHash, pinEncrypted, st.id);
+        generatedPins.push({
+          id: st.id,
+          nis: st.nis,
+          name: st.name,
+          className: st.class_name,
+          pin: newPin,
+        });
+      }
+    });
+
+    runBulkReset();
+
+    res.json({
+      updatedCount: generatedPins.length,
+      className,
+      generatedPins,
+    });
+  });
 
   router.post('/students/import', requireTeacherAuth, (req: AuthenticatedTeacherRequest, res: Response) => {
     const isAdmin = req.teacher!.role === 'ADMIN';
