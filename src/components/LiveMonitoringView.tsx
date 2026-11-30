@@ -443,9 +443,9 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
         </div>
       )}
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-        {/* Student Live Status Table */}
-        <div className="xl:col-span-8 bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <div className="space-y-6">
+        {/* Student Live Status Table (Full Width) */}
+        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="font-display text-sm font-bold text-slate-900">
@@ -457,7 +457,7 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
             </div>
 
             <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
-              <div className="relative w-full sm:w-44">
+              <div className="relative w-full sm:w-48">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
                 <input
                   type="text"
@@ -701,21 +701,23 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
 
           {/* Tablet & Desktop Table (md+) */}
           <div className="hidden md:block">
-            <div className="flex xl:hidden items-center justify-between px-4 py-2 bg-slate-50/80 border-b border-slate-200 text-[11px] text-slate-500">
-              <span>Geser tabel ke samping untuk melihat kendali pengawas</span>
+            <div className="flex lg:hidden items-center justify-between px-4 py-2 bg-slate-50/80 border-b border-slate-200 text-[11px] text-slate-500">
+              <span>Kolom kendali pengawas tetap tersemat di kanan; geser tabel untuk melihat detail waktu</span>
               <span className="font-mono" aria-hidden="true">→</span>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[780px] xl:min-w-0 text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500">
-                    <th className="py-3 px-4">Siswa</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4">Mulai</th>
-                    <th className="py-3 px-4">Progres</th>
-                    <th className="py-3 px-4">Sisa Waktu</th>
-                    <th className="py-3 px-4">Pelanggaran</th>
-                    <th className="py-3 px-4 text-right">Kendali Pengawas</th>
+            <div className="overflow-auto max-h-[68vh] scrollbar-stable">
+              <table className="w-full min-w-[760px] lg:min-w-0 text-left border-collapse">
+                <thead className="sticky top-0 z-20 bg-slate-50 shadow-[0_1px_0_0_rgb(226,232,240)]">
+                  <tr className="text-[11px] font-semibold text-slate-500">
+                    <th className="py-3 pl-4 pr-3 whitespace-nowrap">Siswa</th>
+                    <th className="py-3 px-2.5 whitespace-nowrap">Status</th>
+                    <th className="py-3 px-2.5 whitespace-nowrap">Mulai</th>
+                    <th className="py-3 px-2.5 whitespace-nowrap">Progres</th>
+                    <th className="py-3 px-2.5 whitespace-nowrap">Sisa</th>
+                    <th className="py-3 px-2.5 whitespace-nowrap">Langgar</th>
+                    <th className="py-3 pl-2.5 pr-4 text-right whitespace-nowrap sticky right-0 z-30 bg-slate-50 shadow-[-6px_0_10px_-8px_rgba(15,23,42,0.16)] lg:shadow-none">
+                      Kendali Pengawas
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-xs">
@@ -739,57 +741,63 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
                       const canControlSession =
                         st.sessionId !== null &&
                         (st.status === 'IN_PROGRESS' || st.status === 'LOCKED_VIOLATION');
+                      const isLocked = st.status === 'LOCKED_VIOLATION';
 
                       return (
                         <tr
                           key={st.studentId}
-                          className={st.status === 'LOCKED_VIOLATION' ? 'bg-red-50/70' : 'hover:bg-slate-50/80'}
+                          className={`group ${isLocked ? 'bg-red-50/70' : 'hover:bg-slate-50/80'}`}
                         >
-                          <td className="py-3 px-4">
-                            <div className="font-semibold text-slate-900">{st.name}</div>
-                            <div className="font-mono text-[11px] text-slate-500 tabular-nums">
+                          <td className="py-2.5 pl-4 pr-3 max-w-[240px]">
+                            <div className="font-semibold text-slate-900 truncate" title={st.name}>
+                              {st.name}
+                            </div>
+                            <div
+                              className="font-mono text-[11px] text-slate-500 tabular-nums truncate"
+                              title={st.deviceId ? `${st.nis} · ${st.deviceId}` : st.nis}
+                            >
                               {st.nis}
                               {st.deviceId ? ` · ${st.deviceId}` : ''}
                             </div>
                           </td>
 
-                          <td className="py-3 px-4 whitespace-nowrap">
-                            {st.status === 'LOCKED_VIOLATION' && (
+                          <td className="py-2.5 px-2.5 whitespace-nowrap">
+                            {isLocked && (
                               <span className="inline-flex items-center gap-1.5 font-semibold text-red-700">
-                                <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
+                                <ShieldAlert className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                                 Terkunci Pelanggaran
                               </span>
                             )}
                             {st.status === 'IN_PROGRESS' && (
                               <span className="inline-flex items-center gap-1.5 font-semibold text-blue-700">
-                                <PlayCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                                <PlayCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                                 Sedang Mengerjakan
                               </span>
                             )}
                             {st.status === 'SUBMITTED' && (
                               <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
-                                <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                                 {isProctorOnly || st.score === null ? 'Selesai' : `Selesai (Nilai ${st.score})`}
                               </span>
                             )}
                             {st.status === 'NOT_STARTED' && (
                               <span className="inline-flex items-center gap-1.5 font-medium text-slate-500">
-                                <CircleDashed className="w-3.5 h-3.5" aria-hidden="true" />
+                                <CircleDashed className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                                 Belum Mulai
                               </span>
                             )}
                           </td>
 
-                          <td className="py-3 px-4 font-mono text-slate-600 tabular-nums whitespace-nowrap">
+                          <td className="py-2.5 px-2.5 font-mono text-slate-600 tabular-nums whitespace-nowrap">
                             {formatTime(st.startedAt)}
                           </td>
 
-                          <td className="py-3 px-4 font-mono text-slate-800 tabular-nums whitespace-nowrap">
+                          <td className="py-2.5 px-2.5 font-mono text-slate-800 tabular-nums whitespace-nowrap">
                             {st.answeredCount}/{st.totalQuestions}
                           </td>
 
-                          <td className="py-3 px-4 font-mono tabular-nums whitespace-nowrap">
-                            {st.status === 'IN_PROGRESS' || st.status === 'LOCKED_VIOLATION' ? (
+                          <td className="py-2.5 px-2.5 font-mono tabular-nums whitespace-nowrap">
+                            {st.status === 'IN_PROGRESS' || isLocked ? (
                               <span className="inline-flex items-center gap-1 text-slate-900 font-semibold">
                                 <Clock className="w-3.5 h-3.5 text-slate-400" />
                                 {formatDuration(st.remainingSeconds)}
@@ -799,7 +807,7 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
                             )}
                           </td>
 
-                          <td className="py-3 px-4 font-mono tabular-nums whitespace-nowrap">
+                          <td className="py-2.5 px-2.5 font-mono tabular-nums whitespace-nowrap">
                             <span
                               className={
                                 st.violationCount > 0 ? 'font-bold text-red-700' : 'text-slate-500'
@@ -809,7 +817,11 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
                             </span>
                           </td>
 
-                          <td className="py-3 px-4 text-right whitespace-nowrap">
+                          <td
+                            className={`py-2.5 pl-2.5 pr-4 text-right whitespace-nowrap sticky right-0 z-10 shadow-[-6px_0_10px_-8px_rgba(15,23,42,0.16)] lg:shadow-none ${
+                              isLocked ? 'bg-red-50' : 'bg-white group-hover:bg-slate-50'
+                            }`}
+                          >
                             {isPendingThisRow && pendingAction ? (
                               <div className="inline-flex items-center gap-1.5">
                                 <span className="text-[11px] font-semibold text-slate-800">
@@ -842,7 +854,7 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
                               </div>
                             ) : canControlSession && st.sessionId ? (
                               <div className="inline-flex items-center justify-end gap-1.5">
-                                {st.status === 'LOCKED_VIOLATION' && (
+                                {isLocked && (
                                   <button
                                     type="button"
                                     disabled={isBusy}
@@ -917,29 +929,42 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
           </div>
         </div>
 
-        {/* Recent Violation Event Log */}
-        <div className="xl:col-span-4 bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col">
-          <div className="px-5 py-4 border-b border-slate-200">
-            <h3 className="font-display text-sm font-bold text-slate-900">Log Pelanggaran Exambro</h3>
-            <p className="text-[11px] text-slate-500 mt-0.5">Catatan keluar aplikasi / pindah fokus / lepas lock task</p>
+        {/* Recent Violation Event Log (Below Table) */}
+        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col">
+          <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-display text-sm font-bold text-slate-900">
+                Log Pelanggaran Exambro
+                {data && data.recentViolations.length > 0 && (
+                  <span className="ml-2 text-xs font-mono font-semibold text-red-700 tabular-nums">
+                    ({data.recentViolations.length})
+                  </span>
+                )}
+              </h3>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                Catatan keluar aplikasi / pindah fokus / lepas lock task
+              </p>
+            </div>
           </div>
 
-          <div className="divide-y divide-slate-100 max-h-[460px] overflow-y-auto">
+          <div className="max-h-[340px] overflow-y-auto">
             {!data || data.recentViolations.length === 0 ? (
-              <div className="p-8 text-center text-xs text-slate-500">
+              <div className="p-6 text-center text-xs text-slate-500">
                 Belum ada catatan pelanggaran pada paket ujian ini.
               </div>
             ) : (
-              data.recentViolations.map((v) => (
-                <div key={v.id} className="p-4 space-y-1">
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-semibold text-slate-900">{v.student_name}</span>
-                    <span className="font-mono text-[11px] text-slate-500 tabular-nums">{formatTime(v.created_at)}</span>
+              <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:gap-px bg-slate-100">
+                {data.recentViolations.map((v) => (
+                  <div key={v.id} className="p-4 bg-white space-y-1">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-slate-900">{v.student_name}</span>
+                      <span className="font-mono text-[11px] text-slate-500 tabular-nums">{formatTime(v.created_at)}</span>
+                    </div>
+                    <div className="text-[11px] font-mono font-semibold text-red-700">{v.violation_type}</div>
+                    <p className="text-xs text-slate-600">{v.detail}</p>
                   </div>
-                  <div className="text-[11px] font-mono font-semibold text-red-700">{v.violation_type}</div>
-                  <p className="text-xs text-slate-600">{v.detail}</p>
-                </div>
-              ))
+                ))}
+              </div>
             )}
           </div>
         </div>
