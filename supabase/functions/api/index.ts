@@ -1358,7 +1358,7 @@ Deno.serve(async (req: Request) => {
       const [teachersRes, { data: pkgRows }, { data: rawAssignments }, teacherKeyMaterial] = await Promise.all([
         supabase
           .from('teachers')
-          .select('id, name, nip, role, password_encrypted, created_at')
+          .select('id, name, nip, role, password_hash, password_encrypted, created_at')
           .order('role', { ascending: true })
           .order('name', { ascending: true }),
         supabase.from('exam_packages').select('teacher_id'),
@@ -1368,11 +1368,13 @@ Deno.serve(async (req: Request) => {
         getTeacherKeyMaterial(supabase),
       ]);
 
+      let hasEncryptedCol = true;
       let teachers = teachersRes.data;
       if (teachersRes.error?.message?.includes('password_encrypted')) {
+        hasEncryptedCol = false;
         const fallbackRes = await supabase
           .from('teachers')
-          .select('id, name, nip, role, created_at')
+          .select('id, name, nip, role, password_hash, created_at')
           .order('role', { ascending: true })
           .order('name', { ascending: true });
         teachers = (fallbackRes.data || []).map((row) => ({ ...row, password_encrypted: '' }));
@@ -1393,12 +1395,30 @@ Deno.serve(async (req: Request) => {
         };
       });
 
+      const backfillUpdates: Array<PromiseLike<unknown>> = [];
+      let cachedDefaultCipher: string | null = null;
+
       const list = (teachers || []).map((t: Record<string, unknown>) => {
-        const { password_encrypted: rawEnc, ...safeTeacher } = t;
-        const plainPassword =
-          t.role === 'TEACHER' && typeof rawEnc === 'string' && rawEnc
-            ? decryptTextWithKey(rawEnc, teacherKeyMaterial)
-            : null;
+        const { password_encrypted: rawEnc, password_hash: rawHash, ...safeTeacher } = t;
+        let plainPassword: string | null = null;
+        if (t.role === 'TEACHER') {
+          if (typeof rawEnc === 'string' && rawEnc) {
+            plainPassword = decryptTextWithKey(rawEnc, teacherKeyMaterial);
+          } else if (typeof rawHash === 'string' && rawHash && verifySecret('123456', rawHash)) {
+            plainPassword = '123456';
+            if (hasEncryptedCol) {
+              if (!cachedDefaultCipher) {
+                cachedDefaultCipher = encryptTextWithKey('123456', teacherKeyMaterial);
+              }
+              backfillUpdates.push(
+                supabase
+                  .from('teachers')
+                  .update({ password_encrypted: cachedDefaultCipher })
+                  .eq('id', t.id as number)
+              );
+            }
+          }
+        }
         return {
           ...safeTeacher,
           plain_password: plainPassword,
@@ -1406,6 +1426,10 @@ Deno.serve(async (req: Request) => {
           assignments: mappedAssignments.filter((a) => a.teacher_id === t.id),
         };
       });
+
+      if (backfillUpdates.length > 0) {
+        await Promise.all(backfillUpdates);
+      }
 
       return jsonResponse(req, { teachers: list });
     }
