@@ -56,6 +56,7 @@ export function initDatabase(): void {
       nip TEXT NOT NULL UNIQUE,
       password_hash TEXT NOT NULL,
       role TEXT NOT NULL DEFAULT 'TEACHER',
+      token_version INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
@@ -185,6 +186,9 @@ export function initDatabase(): void {
   const hasTeacherNip = teacherColumns.some((col) => col.name === 'nip');
   if (hasTeacherEmail && !hasTeacherNip) {
     db.exec(`ALTER TABLE teachers RENAME COLUMN email TO nip`);
+  }
+  if (!teacherColumns.some((col) => col.name === 'token_version')) {
+    db.exec(`ALTER TABLE teachers ADD COLUMN token_version INTEGER NOT NULL DEFAULT 1`);
   }
 
   // Ensure existing DBs have pin_encrypted column

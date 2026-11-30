@@ -4,11 +4,16 @@ import { teacherApi } from '../api';
 import type { TeacherProfile } from '../types';
 
 interface TeacherLoginProps {
+  notice?: string | null;
   onSuccess: (token: string, teacher: TeacherProfile) => void;
   onOpenStudentPortal: () => void;
 }
 
-export const TeacherLogin: React.FC<TeacherLoginProps> = ({ onSuccess, onOpenStudentPortal }) => {
+export const TeacherLogin: React.FC<TeacherLoginProps> = ({
+  notice,
+  onSuccess,
+  onOpenStudentPortal,
+}) => {
   const [nip, setNip] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -102,6 +107,12 @@ export const TeacherLogin: React.FC<TeacherLoginProps> = ({ onSuccess, onOpenStu
             <p className="text-xs sm:text-sm text-slate-500 mb-4">
               Gunakan NIP atau ID akun terdaftar untuk mengelola paket ujian dan memantau sesi siswa.
             </p>
+
+            {notice && !error && (
+              <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs font-medium text-amber-800">
+                {notice}
+              </div>
+            )}
 
             {error && (
               <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-xs font-medium text-red-700">

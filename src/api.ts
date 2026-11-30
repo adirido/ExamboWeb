@@ -2,25 +2,52 @@ import { buildApiHeaders, resolveApiUrl } from './lib/supabase';
 
 const EXAMBRO_CLIENT_HEADER = 'ExamFlow-Web-Portal/2.4';
 
-async function parseJsonResponse<T>(res: Response): Promise<T> {
+type UnauthorizedHandler = (message: string) => void;
+let teacherUnauthorizedHandler: UnauthorizedHandler | null = null;
+
+export function setTeacherUnauthorizedHandler(handler: UnauthorizedHandler | null): void {
+  teacherUnauthorizedHandler = handler;
+}
+
+async function parseJsonResponse<T>(
+  res: Response,
+  options?: { notifyTeacherUnauthorized?: boolean; allowNonRevoked401?: boolean }
+): Promise<T> {
   const text = await res.text();
   let data: unknown = null;
   try {
     data = text ? JSON.parse(text) : null;
   } catch {
+    if (res.status === 401 && options?.notifyTeacherUnauthorized) {
+      teacherUnauthorizedHandler?.('Sesi guru telah berakhir. Silakan masuk kembali.');
+    }
     throw new Error(`Respon server tidak valid (${res.status}).`);
   }
   if (!res.ok) {
-    const errObj = data as { error?: string; status?: string } | null;
+    const errObj = data as { error?: string; status?: string; code?: string } | null;
+    if (res.status === 401 && options?.notifyTeacherUnauthorized) {
+      if (!options.allowNonRevoked401 || errObj?.code === 'TEACHER_AUTH_INVALID') {
+        teacherUnauthorizedHandler?.(
+          errObj?.error || 'Sesi guru telah berakhir. Silakan masuk kembali.'
+        );
+      }
+    }
     const err = new Error(errObj?.error || `Permintaan gagal (${res.status})`) as Error & {
       status?: number;
       code?: string;
     };
     err.status = res.status;
-    err.code = errObj?.status;
+    err.code = errObj?.status || errObj?.code;
     throw err;
   }
   return data as T;
+}
+
+function parseTeacherJsonResponse<T>(res: Response, allowNonRevoked401 = false): Promise<T> {
+  return parseJsonResponse<T>(res, {
+    notifyTeacherUnauthorized: true,
+    allowNonRevoked401,
+  });
 }
 
 export const teacherApi = {
@@ -33,20 +60,33 @@ export const teacherApi = {
     return parseJsonResponse<{ token: string; teacher: import('./types').TeacherProfile }>(res);
   },
 
+  async logoutAllDevices(token: string) {
+    const res = await fetch(resolveApiUrl('/api/auth/logout-all'), {
+      method: 'POST',
+      headers: buildApiHeaders(token),
+    });
+    return parseTeacherJsonResponse<{ success: boolean; message: string }>(res);
+  },
+
   async changePassword(token: string, currentPassword: string, newPassword: string) {
     const res = await fetch(resolveApiUrl('/api/auth/change-password'), {
       method: 'POST',
       headers: buildApiHeaders(token, { 'Content-Type': 'application/json' }),
       body: JSON.stringify({ currentPassword, newPassword }),
     });
-    return parseJsonResponse<{ success: boolean; message: string }>(res);
+    return parseTeacherJsonResponse<{
+      success: boolean;
+      message: string;
+      token?: string;
+      teacher?: import('./types').TeacherProfile;
+    }>(res, true);
   },
 
   async getContext(token: string) {
     const res = await fetch(resolveApiUrl('/api/teacher/context'), {
       headers: buildApiHeaders(token),
     });
-    return parseJsonResponse<{
+    return parseTeacherJsonResponse<{
       teacher: import('./types').TeacherProfile;
       assignments: import('./types').TeacherAssignment[];
       subjects: import('./types').SubjectItem[];
@@ -61,14 +101,14 @@ export const teacherApi = {
       headers: buildApiHeaders(token, { 'Content-Type': 'application/json' }),
       body: JSON.stringify({ subjectId, classId }),
     });
-    return parseJsonResponse<{ id: number }>(res);
+    return parseTeacherJsonResponse<{ id: number }>(res);
   },
 
   async getPackages(token: string) {
     const res = await fetch(resolveApiUrl('/api/packages'), {
       headers: buildApiHeaders(token),
     });
-    return parseJsonResponse<{ packages: import('./types').ExamPackage[] }>(res);
+    return parseTeacherJsonResponse<{ packages: import('./types').ExamPackage[] }>(res);
   },
 
   async createPackage(
@@ -97,7 +137,7 @@ export const teacherApi = {
       headers: buildApiHeaders(token, { 'Content-Type': 'application/json' }),
       body: JSON.stringify(body),
     });
-    return parseJsonResponse<{
+    return parseTeacherJsonResponse<{
       package: import('./types').ExamPackage;
       packages?: import('./types').ExamPackage[];
     }>(res);
@@ -125,7 +165,7 @@ export const teacherApi = {
       headers: buildApiHeaders(token, { 'Content-Type': 'application/json' }),
       body: JSON.stringify(body),
     });
-    return parseJsonResponse<{ success: boolean }>(res);
+    return parseTeacherJsonResponse<{ success: boolean }>(res);
   },
 
   async deletePackage(token: string, id: number) {
@@ -133,14 +173,14 @@ export const teacherApi = {
       method: 'DELETE',
       headers: buildApiHeaders(token),
     });
-    return parseJsonResponse<{ success: boolean }>(res);
+    return parseTeacherJsonResponse<{ success: boolean }>(res);
   },
 
   async getSubjects(token: string) {
     const res = await fetch(resolveApiUrl('/api/subjects'), {
       headers: buildApiHeaders(token),
     });
-    return parseJsonResponse<{ subjects: import('./types').SubjectItem[] }>(res);
+    return parseTeacherJsonResponse<{ subjects: import('./types').SubjectItem[] }>(res);
   },
 
   async createSubject(token: string, body: { code: string; name: string; description?: string }) {
@@ -149,7 +189,7 @@ export const teacherApi = {
       headers: buildApiHeaders(token, { 'Content-Type': 'application/json' }),
       body: JSON.stringify(body),
     });
-    return parseJsonResponse<{ subject: import('./types').SubjectItem }>(res);
+    return parseTeacherJsonResponse<{ subject: import('./types').SubjectItem }>(res);
   },
 
   async updateSubject(token: string, id: number, body: { code?: string; name?: string; description?: string }) {
@@ -158,7 +198,7 @@ export const teacherApi = {
       headers: buildApiHeaders(token, { 'Content-Type': 'application/json' }),
       body: JSON.stringify(body),
     });
-    return parseJsonResponse<{ subject: import('./types').SubjectItem }>(res);
+    return parseTeacherJsonResponse<{ subject: import('./types').SubjectItem }>(res);
   },
 
   async deleteSubject(token: string, id: number) {
@@ -166,14 +206,14 @@ export const teacherApi = {
       method: 'DELETE',
       headers: buildApiHeaders(token),
     });
-    return parseJsonResponse<{ success: boolean }>(res);
+    return parseTeacherJsonResponse<{ success: boolean }>(res);
   },
 
   async getClasses(token: string) {
     const res = await fetch(resolveApiUrl('/api/classes'), {
       headers: buildApiHeaders(token),
     });
-    return parseJsonResponse<{ classes: import('./types').ClassItem[] }>(res);
+    return parseTeacherJsonResponse<{ classes: import('./types').ClassItem[] }>(res);
   },
 
   async createClass(token: string, body: { name: string; gradeLevel?: number }) {
@@ -182,7 +222,7 @@ export const teacherApi = {
       headers: buildApiHeaders(token, { 'Content-Type': 'application/json' }),
       body: JSON.stringify(body),
     });
-    return parseJsonResponse<{ class: import('./types').ClassItem }>(res);
+    return parseTeacherJsonResponse<{ class: import('./types').ClassItem }>(res);
   },
 
   async updateClass(token: string, id: number, body: { name?: string; gradeLevel?: number }) {
@@ -191,7 +231,7 @@ export const teacherApi = {
       headers: buildApiHeaders(token, { 'Content-Type': 'application/json' }),
       body: JSON.stringify(body),
     });
-    return parseJsonResponse<{ class: import('./types').ClassItem }>(res);
+    return parseTeacherJsonResponse<{ class: import('./types').ClassItem }>(res);
   },
 
   async deleteClass(token: string, id: number) {
@@ -199,14 +239,14 @@ export const teacherApi = {
       method: 'DELETE',
       headers: buildApiHeaders(token),
     });
-    return parseJsonResponse<{ success: boolean }>(res);
+    return parseTeacherJsonResponse<{ success: boolean }>(res);
   },
 
   async getAdminTeachers(token: string) {
     const res = await fetch(resolveApiUrl('/api/admin/teachers'), {
       headers: buildApiHeaders(token),
     });
-    return parseJsonResponse<{ teachers: import('./types').TeacherAccountRecord[] }>(res);
+    return parseTeacherJsonResponse<{ teachers: import('./types').TeacherAccountRecord[] }>(res);
   },
 
   async createAdminTeacher(
@@ -218,7 +258,7 @@ export const teacherApi = {
       headers: buildApiHeaders(token, { 'Content-Type': 'application/json' }),
       body: JSON.stringify(body),
     });
-    return parseJsonResponse<{ teacher: import('./types').TeacherAccountRecord }>(res);
+    return parseTeacherJsonResponse<{ teacher: import('./types').TeacherAccountRecord }>(res);
   },
 
   async updateAdminTeacher(
@@ -231,7 +271,7 @@ export const teacherApi = {
       headers: buildApiHeaders(token, { 'Content-Type': 'application/json' }),
       body: JSON.stringify(body),
     });
-    return parseJsonResponse<{ teacher: import('./types').TeacherAccountRecord }>(res);
+    return parseTeacherJsonResponse<{ teacher: import('./types').TeacherAccountRecord }>(res);
   },
 
   async resetAdminTeacherPassword(token: string, id: number, customPassword?: string) {
@@ -240,7 +280,7 @@ export const teacherApi = {
       headers: buildApiHeaders(token, { 'Content-Type': 'application/json' }),
       body: JSON.stringify(customPassword ? { customPassword } : {}),
     });
-    return parseJsonResponse<{ teacherId: number; name: string; nip: string; newPassword: string }>(res);
+    return parseTeacherJsonResponse<{ teacherId: number; name: string; nip: string; newPassword: string }>(res);
   },
 
   async deleteAdminTeacher(token: string, id: number) {
@@ -248,7 +288,7 @@ export const teacherApi = {
       method: 'DELETE',
       headers: buildApiHeaders(token),
     });
-    return parseJsonResponse<{ success: boolean }>(res);
+    return parseTeacherJsonResponse<{ success: boolean }>(res);
   },
 
   async importAdminTeachers(token: string, body: { rawText: string; updateExisting: boolean }) {
@@ -257,7 +297,7 @@ export const teacherApi = {
       headers: buildApiHeaders(token, { 'Content-Type': 'application/json' }),
       body: JSON.stringify(body),
     });
-    return parseJsonResponse<import('./types').ImportTeachersResult>(res);
+    return parseTeacherJsonResponse<import('./types').ImportTeachersResult>(res);
   },
 
   async addTeacherAssignmentFor(token: string, teacherId: number, subjectId: number, classId: number) {
@@ -266,7 +306,7 @@ export const teacherApi = {
       headers: buildApiHeaders(token, { 'Content-Type': 'application/json' }),
       body: JSON.stringify({ subjectId, classId }),
     });
-    return parseJsonResponse<{ id: number }>(res);
+    return parseTeacherJsonResponse<{ id: number }>(res);
   },
 
   async addTeacherAssignmentsBulk(
@@ -280,7 +320,7 @@ export const teacherApi = {
       headers: buildApiHeaders(token, { 'Content-Type': 'application/json' }),
       body: JSON.stringify({ subjectIds, classIds }),
     });
-    return parseJsonResponse<{
+    return parseTeacherJsonResponse<{
       success: boolean;
       createdCount: number;
       skippedCount: number;
@@ -293,7 +333,7 @@ export const teacherApi = {
       method: 'DELETE',
       headers: buildApiHeaders(token),
     });
-    return parseJsonResponse<{ success: boolean }>(res);
+    return parseTeacherJsonResponse<{ success: boolean }>(res);
   },
 
   async togglePackageActive(token: string, id: number) {
@@ -301,7 +341,7 @@ export const teacherApi = {
       method: 'POST',
       headers: buildApiHeaders(token),
     });
-    return parseJsonResponse<{ packageId: number; isActive: boolean }>(res);
+    return parseTeacherJsonResponse<{ packageId: number; isActive: boolean }>(res);
   },
 
   async rotateToken(token: string, id: number) {
@@ -309,7 +349,7 @@ export const teacherApi = {
       method: 'POST',
       headers: buildApiHeaders(token),
     });
-    return parseJsonResponse<{ packageId: number; currentToken: string; tokenRotatedAt: string }>(res);
+    return parseTeacherJsonResponse<{ packageId: number; currentToken: string; tokenRotatedAt: string }>(res);
   },
 
   async getPackageQr(token: string, id: number, baseUrl?: string) {
@@ -319,14 +359,14 @@ export const teacherApi = {
     const res = await fetch(resolveApiUrl(`/api/packages/${id}/qr${query}`), {
       headers: buildApiHeaders(token),
     });
-    return parseJsonResponse<import('./types').QrPayloadResponse>(res);
+    return parseTeacherJsonResponse<import('./types').QrPayloadResponse>(res);
   },
 
   async getQuestions(token: string, packageId: number) {
     const res = await fetch(resolveApiUrl(`/api/packages/${packageId}/questions`), {
       headers: buildApiHeaders(token),
     });
-    return parseJsonResponse<{ questions: import('./types').TeacherQuestion[] }>(res);
+    return parseTeacherJsonResponse<{ questions: import('./types').TeacherQuestion[] }>(res);
   },
 
   async createQuestion(
@@ -345,7 +385,7 @@ export const teacherApi = {
       headers: buildApiHeaders(token, { 'Content-Type': 'application/json' }),
       body: JSON.stringify(body),
     });
-    return parseJsonResponse<{ id: number; syncedPackageCount?: number }>(res);
+    return parseTeacherJsonResponse<{ id: number; syncedPackageCount?: number }>(res);
   },
 
   async importQuestions(
@@ -358,7 +398,7 @@ export const teacherApi = {
       headers: buildApiHeaders(token, { 'Content-Type': 'application/json' }),
       body: JSON.stringify(body),
     });
-    return parseJsonResponse<import('./types').ImportQuestionsResult>(res);
+    return parseTeacherJsonResponse<import('./types').ImportQuestionsResult>(res);
   },
 
   async updateQuestion(
@@ -377,7 +417,7 @@ export const teacherApi = {
       headers: buildApiHeaders(token, { 'Content-Type': 'application/json' }),
       body: JSON.stringify(body),
     });
-    return parseJsonResponse<{ success: boolean; syncedPackageCount?: number }>(res);
+    return parseTeacherJsonResponse<{ success: boolean; syncedPackageCount?: number }>(res);
   },
 
   async deleteQuestion(token: string, questionId: number) {
@@ -385,7 +425,7 @@ export const teacherApi = {
       method: 'DELETE',
       headers: buildApiHeaders(token),
     });
-    return parseJsonResponse<{ success: boolean }>(res);
+    return parseTeacherJsonResponse<{ success: boolean }>(res);
   },
 
   async getStudents(token: string, classId?: number) {
@@ -393,7 +433,7 @@ export const teacherApi = {
     const res = await fetch(resolveApiUrl(url), {
       headers: buildApiHeaders(token),
     });
-    return parseJsonResponse<{ students: import('./types').StudentRecord[] }>(res);
+    return parseTeacherJsonResponse<{ students: import('./types').StudentRecord[] }>(res);
   },
 
   async createStudent(token: string, body: { nis: string; name: string; classId: number; customPin?: string }) {
@@ -402,7 +442,7 @@ export const teacherApi = {
       headers: buildApiHeaders(token, { 'Content-Type': 'application/json' }),
       body: JSON.stringify(body),
     });
-    return parseJsonResponse<{ student: import('./types').StudentRecord; generatedPin: string }>(res);
+    return parseTeacherJsonResponse<{ student: import('./types').StudentRecord; generatedPin: string }>(res);
   },
 
   async updateStudent(token: string, studentId: number, body: { nis: string; name: string; classId: number }) {
@@ -411,7 +451,7 @@ export const teacherApi = {
       headers: buildApiHeaders(token, { 'Content-Type': 'application/json' }),
       body: JSON.stringify(body),
     });
-    return parseJsonResponse<{ student: import('./types').StudentRecord }>(res);
+    return parseTeacherJsonResponse<{ student: import('./types').StudentRecord }>(res);
   },
 
   async deleteStudent(token: string, studentId: number) {
@@ -419,7 +459,7 @@ export const teacherApi = {
       method: 'DELETE',
       headers: buildApiHeaders(token),
     });
-    return parseJsonResponse<{ success: boolean }>(res);
+    return parseTeacherJsonResponse<{ success: boolean }>(res);
   },
 
   async resetStudentPin(token: string, studentId: number, customPin?: string) {
@@ -428,7 +468,7 @@ export const teacherApi = {
       headers: buildApiHeaders(token, { 'Content-Type': 'application/json' }),
       body: JSON.stringify(customPin ? { customPin } : {}),
     });
-    return parseJsonResponse<{ studentId: number; nis: string; name: string; newPin: string }>(res);
+    return parseTeacherJsonResponse<{ studentId: number; nis: string; name: string; newPin: string }>(res);
   },
 
   async bulkResetStudentPins(token: string, classId?: number) {
@@ -437,7 +477,7 @@ export const teacherApi = {
       headers: buildApiHeaders(token, { 'Content-Type': 'application/json' }),
       body: JSON.stringify(classId ? { classId } : {}),
     });
-    return parseJsonResponse<{
+    return parseTeacherJsonResponse<{
       updatedCount: number;
       className: string | null;
       generatedPins: Array<{
@@ -456,14 +496,14 @@ export const teacherApi = {
       headers: buildApiHeaders(token, { 'Content-Type': 'application/json' }),
       body: JSON.stringify(body),
     });
-    return parseJsonResponse<import('./types').ImportStudentsResult>(res);
+    return parseTeacherJsonResponse<import('./types').ImportStudentsResult>(res);
   },
 
   async getMonitoring(token: string, packageId: number) {
     const res = await fetch(resolveApiUrl(`/api/packages/${packageId}/monitoring`), {
       headers: buildApiHeaders(token),
     });
-    return parseJsonResponse<import('./types').MonitoringPayload>(res);
+    return parseTeacherJsonResponse<import('./types').MonitoringPayload>(res);
   },
 
   async unlockSession(token: string, sessionId: number) {
@@ -471,7 +511,7 @@ export const teacherApi = {
       method: 'POST',
       headers: buildApiHeaders(token),
     });
-    return parseJsonResponse<{ success: boolean; sessionId: number; status: string }>(res);
+    return parseTeacherJsonResponse<{ success: boolean; sessionId: number; status: string }>(res);
   },
 
   async resetSessionDevice(token: string, sessionId: number) {
@@ -479,7 +519,7 @@ export const teacherApi = {
       method: 'POST',
       headers: buildApiHeaders(token),
     });
-    return parseJsonResponse<{ success: boolean; sessionId: number; status: string }>(res);
+    return parseTeacherJsonResponse<{ success: boolean; sessionId: number; status: string }>(res);
   },
 
   async forceSubmitSession(token: string, sessionId: number) {
@@ -487,7 +527,7 @@ export const teacherApi = {
       method: 'POST',
       headers: buildApiHeaders(token),
     });
-    return parseJsonResponse<{
+    return parseTeacherJsonResponse<{
       success: boolean;
       sessionId: number;
       status: string;
@@ -503,7 +543,7 @@ export const teacherApi = {
       headers: buildApiHeaders(token, { 'Content-Type': 'application/json' }),
       body: JSON.stringify({ extraMinutes }),
     });
-    return parseJsonResponse<{
+    return parseTeacherJsonResponse<{
       success: boolean;
       sessionId: number;
       expiresAt: number;
@@ -515,7 +555,7 @@ export const teacherApi = {
     const res = await fetch(resolveApiUrl(`/api/packages/${packageId}/recap`), {
       headers: buildApiHeaders(token),
     });
-    return parseJsonResponse<{
+    return parseTeacherJsonResponse<{
       package: {
         id: number;
         title: string;
@@ -537,7 +577,7 @@ export const teacherApi = {
     const res = await fetch(resolveApiUrl(`/api/sessions/${sessionId}/review`), {
       headers: buildApiHeaders(token),
     });
-    return parseJsonResponse<import('./types').SessionReviewPayload>(res);
+    return parseTeacherJsonResponse<import('./types').SessionReviewPayload>(res);
   },
 
   async downloadRecapCsv(token: string, packageId: number, filename: string, kkm?: number) {
@@ -545,7 +585,19 @@ export const teacherApi = {
     const res = await fetch(resolveApiUrl(`/api/packages/${packageId}/recap/csv${query}`), {
       headers: buildApiHeaders(token),
     });
-    if (!res.ok) throw new Error('Gagal mengunduh file CSV rekap nilai.');
+    if (!res.ok) {
+      if (res.status === 401) {
+        let message = 'Sesi guru telah berakhir. Silakan masuk kembali.';
+        try {
+          const errData = (await res.json()) as { error?: string };
+          if (errData?.error) message = errData.error;
+        } catch {
+          // ignore non-json error body
+        }
+        teacherUnauthorizedHandler?.(message);
+      }
+      throw new Error('Gagal mengunduh file CSV rekap nilai.');
+    }
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

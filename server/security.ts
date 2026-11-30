@@ -111,6 +111,7 @@ export interface TeacherTokenClaims {
   nip: string;
   name: string;
   role: 'TEACHER' | 'ADMIN';
+  tokenVersion?: number;
   exp: number;
 }
 

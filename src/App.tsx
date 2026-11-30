@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { TeacherLogin } from './components/TeacherLogin';
 import { TeacherDashboard } from './components/TeacherDashboard';
 import { StudentExamPortal } from './components/StudentExamPortal';
 import { ToastProvider } from './components/ToastProvider';
+import { setTeacherUnauthorizedHandler } from './api';
 import type { StudentExamRouteParams, TeacherProfile } from './types';
 
 function parseRouteFromLocation(): {
@@ -46,6 +47,20 @@ function parseRouteFromLocation(): {
 
 const TEACHER_SESSION_KEY = 'examflow_teacher_session';
 
+function parseTeacherTokenExp(token: string): number | null {
+  try {
+    const payloadPart = token.split('.')[0];
+    if (!payloadPart) return null;
+    const base64 = payloadPart.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+    const json = atob(padded);
+    const parsed = JSON.parse(json) as { exp?: unknown };
+    return typeof parsed?.exp === 'number' && Number.isFinite(parsed.exp) ? parsed.exp : null;
+  } catch {
+    return null;
+  }
+}
+
 function readStoredTeacherSession(): { token: string; profile: TeacherProfile } | null {
   try {
     const raw = window.sessionStorage.getItem(TEACHER_SESSION_KEY);
@@ -58,6 +73,11 @@ function readStoredTeacherSession(): { token: string; profile: TeacherProfile } 
       typeof parsed.profile.id === 'number' &&
       typeof parsed.profile.nip === 'string'
     ) {
+      const exp = parseTeacherTokenExp(parsed.token);
+      if (exp !== null && exp <= Date.now()) {
+        window.sessionStorage.removeItem(TEACHER_SESSION_KEY);
+        return null;
+      }
       return { token: parsed.token, profile: parsed.profile };
     }
     return null;
@@ -71,6 +91,9 @@ export default function App() {
   const [initialSession] = useState(() => readStoredTeacherSession());
   const [teacherToken, setTeacherToken] = useState<string | null>(() => initialSession?.token ?? null);
   const [teacherProfile, setTeacherProfile] = useState<TeacherProfile | null>(() => initialSession?.profile ?? null);
+  const [logoutNotice, setLogoutNotice] = useState<string | null>(null);
+  const activeTokenRef = useRef<string | null>(teacherToken);
+  activeTokenRef.current = teacherToken;
 
   useEffect(() => {
     function handleHashChange() {
@@ -115,11 +138,32 @@ export default function App() {
     } catch {
       // Ignore storage quota errors
     }
+    setLogoutNotice(null);
     setTeacherToken(token);
     setTeacherProfile(profile);
   }
 
-  function handleTeacherLogout() {
+  const handleTeacherTokenRefresh = useCallback(
+    (newToken: string, updatedProfile?: TeacherProfile) => {
+      const nextProfile = updatedProfile ?? teacherProfile;
+      if (!nextProfile) return;
+      try {
+        window.sessionStorage.setItem(
+          TEACHER_SESSION_KEY,
+          JSON.stringify({ token: newToken, profile: nextProfile })
+        );
+      } catch {
+        // Ignore storage quota errors
+      }
+      setTeacherToken(newToken);
+      if (updatedProfile) {
+        setTeacherProfile(updatedProfile);
+      }
+    },
+    [teacherProfile]
+  );
+
+  const handleTeacherLogout = useCallback((reason?: string) => {
     try {
       window.sessionStorage.removeItem(TEACHER_SESSION_KEY);
       window.sessionStorage.removeItem('examflow_dashboard_state');
@@ -131,7 +175,48 @@ export default function App() {
     }
     setTeacherToken(null);
     setTeacherProfile(null);
-  }
+    setLogoutNotice(reason || null);
+  }, []);
+
+  useEffect(() => {
+    setTeacherUnauthorizedHandler((message) => {
+      if (!activeTokenRef.current) return;
+      handleTeacherLogout(message);
+    });
+    return () => setTeacherUnauthorizedHandler(null);
+  }, [handleTeacherLogout]);
+
+  useEffect(() => {
+    if (!teacherToken) return;
+    const exp = parseTeacherTokenExp(teacherToken);
+    if (exp === null) return;
+
+    const expiredMessage = 'Sesi login 12 jam telah berakhir. Silakan masuk kembali.';
+    const remainingMs = exp - Date.now();
+    if (remainingMs <= 0) {
+      handleTeacherLogout(expiredMessage);
+      return;
+    }
+
+    const timerId = window.setTimeout(
+      () => handleTeacherLogout(expiredMessage),
+      Math.min(remainingMs, 2147483647)
+    );
+
+    const checkExpiryOnResume = () => {
+      if (document.visibilityState === 'visible' && Date.now() >= exp) {
+        handleTeacherLogout(expiredMessage);
+      }
+    };
+
+    window.addEventListener('focus', checkExpiryOnResume);
+    document.addEventListener('visibilitychange', checkExpiryOnResume);
+    return () => {
+      window.clearTimeout(timerId);
+      window.removeEventListener('focus', checkExpiryOnResume);
+      document.removeEventListener('visibilitychange', checkExpiryOnResume);
+    };
+  }, [teacherToken, handleTeacherLogout]);
 
   return (
     <ToastProvider>
@@ -142,6 +227,7 @@ export default function App() {
         />
       ) : !teacherToken || !teacherProfile ? (
         <TeacherLogin
+          notice={logoutNotice}
           onSuccess={handleTeacherLogin}
           onOpenStudentPortal={() => openStudentPortal(false)}
         />
@@ -150,6 +236,7 @@ export default function App() {
           token={teacherToken}
           teacher={teacherProfile}
           onLogout={handleTeacherLogout}
+          onTokenRefresh={handleTeacherTokenRefresh}
           onOpenStudentPortal={() => openStudentPortal(true)}
         />
       )}

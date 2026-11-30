@@ -4,13 +4,13 @@ import type { Request, Response, NextFunction } from 'express';
 import QRCode from 'qrcode';
 import { db, getPinKeyMaterial } from './db.ts';
 import {
-  requireTeacherAuth,
   requireExambroClient,
   verifySecret,
   hashSecret,
   encryptTextWithKey,
   decryptTextWithKey,
   createTeacherToken,
+  verifyTeacherToken,
   encryptQrPayload,
   decryptQrPayload,
   generateExamToken,
@@ -207,6 +207,59 @@ function normalizeStudentPortalBaseUrl(rawBaseUrl?: string): string | null {
   }
 }
 
+function requireTeacherAuth(
+  req: AuthenticatedTeacherRequest,
+  res: Response,
+  next: NextFunction
+): void {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    res.status(401).json({ error: 'Autentikasi guru diperlukan.', code: 'TEACHER_AUTH_INVALID' });
+    return;
+  }
+  const token = authHeader.slice(7).trim();
+  const claims = verifyTeacherToken(token);
+  if (!claims) {
+    res.status(401).json({
+      error: 'Sesi guru tidak valid atau telah berakhir.',
+      code: 'TEACHER_AUTH_INVALID',
+    });
+    return;
+  }
+
+  const teacherRow = db
+    .prepare('SELECT id, nip, name, role, token_version FROM teachers WHERE id = ?')
+    .get(claims.teacherId) as
+    | { id: number; nip: string; name: string; role: 'TEACHER' | 'ADMIN'; token_version?: number }
+    | undefined;
+
+  if (!teacherRow) {
+    res.status(401).json({
+      error: 'Akun guru tidak ditemukan atau telah dihapus.',
+      code: 'TEACHER_AUTH_INVALID',
+    });
+    return;
+  }
+
+  const currentVersion = Number(teacherRow.token_version ?? 1);
+  if (typeof claims.tokenVersion === 'number' && claims.tokenVersion !== currentVersion) {
+    res.status(401).json({
+      error: 'Sesi Anda telah diakhiri karena perubahan keamanan akun atau keluar dari semua perangkat.',
+      code: 'TEACHER_AUTH_INVALID',
+    });
+    return;
+  }
+
+  req.teacher = {
+    ...claims,
+    nip: teacherRow.nip,
+    name: teacherRow.name,
+    role: teacherRow.role,
+    tokenVersion: currentVersion,
+  };
+  next();
+}
+
 export function createApiRouter(): express.Router {
   const router = express.Router();
 
@@ -239,9 +292,16 @@ export function createApiRouter(): express.Router {
     }
 
     const teacher = db
-      .prepare('SELECT id, name, nip, password_hash, role FROM teachers WHERE LOWER(nip) = ?')
+      .prepare('SELECT id, name, nip, password_hash, role, token_version FROM teachers WHERE LOWER(nip) = ?')
       .get(cleanNip) as
-      | { id: number; name: string; nip: string; password_hash: string; role: 'TEACHER' | 'ADMIN' }
+      | {
+          id: number;
+          name: string;
+          nip: string;
+          password_hash: string;
+          role: 'TEACHER' | 'ADMIN';
+          token_version?: number;
+        }
       | undefined;
 
     if (!teacher || !verifySecret(password, teacher.password_hash)) {
@@ -254,6 +314,7 @@ export function createApiRouter(): express.Router {
       nip: teacher.nip,
       name: teacher.name,
       role: teacher.role,
+      tokenVersion: Number(teacher.token_version ?? 1),
     });
 
     res.json({
@@ -264,6 +325,15 @@ export function createApiRouter(): express.Router {
         nip: teacher.nip,
         role: teacher.role,
       },
+    });
+  });
+
+  router.post('/auth/logout-all', requireTeacherAuth, (req: AuthenticatedTeacherRequest, res: Response) => {
+    const teacherId = req.teacher!.teacherId;
+    db.prepare('UPDATE teachers SET token_version = COALESCE(token_version, 1) + 1 WHERE id = ?').run(teacherId);
+    res.json({
+      success: true,
+      message: 'Semua sesi di seluruh perangkat berhasil diakhiri. Silakan login kembali.',
     });
   });
 
@@ -290,8 +360,10 @@ export function createApiRouter(): express.Router {
     }
 
     const teacher = db
-      .prepare('SELECT id, password_hash FROM teachers WHERE id = ?')
-      .get(teacherId) as { id: number; password_hash: string } | undefined;
+      .prepare('SELECT id, name, nip, role, password_hash FROM teachers WHERE id = ?')
+      .get(teacherId) as
+      | { id: number; name: string; nip: string; role: 'TEACHER' | 'ADMIN'; password_hash: string }
+      | undefined;
 
     if (!teacher || !verifySecret(currentPassword, teacher.password_hash)) {
       res.status(401).json({ error: 'Kata sandi saat ini tidak sesuai.' });
@@ -299,9 +371,39 @@ export function createApiRouter(): express.Router {
     }
 
     const nextHash = hashSecret(newPassword);
-    db.prepare('UPDATE teachers SET password_hash = ? WHERE id = ?').run(nextHash, teacherId);
+    db.prepare(
+      'UPDATE teachers SET password_hash = ?, token_version = COALESCE(token_version, 1) + 1 WHERE id = ?'
+    ).run(nextHash, teacherId);
 
-    res.json({ success: true, message: 'Kata sandi berhasil diperbarui.' });
+    const updated = db
+      .prepare('SELECT id, name, nip, role, token_version FROM teachers WHERE id = ?')
+      .get(teacherId) as {
+      id: number;
+      name: string;
+      nip: string;
+      role: 'TEACHER' | 'ADMIN';
+      token_version?: number;
+    };
+
+    const nextToken = createTeacherToken({
+      teacherId: updated.id,
+      nip: updated.nip,
+      name: updated.name,
+      role: updated.role,
+      tokenVersion: Number(updated.token_version ?? 1),
+    });
+
+    res.json({
+      success: true,
+      message: 'Kata sandi berhasil diperbarui. Sesi di perangkat lain otomatis diakhiri.',
+      token: nextToken,
+      teacher: {
+        id: updated.id,
+        name: updated.name,
+        nip: updated.nip,
+        role: updated.role,
+      },
+    });
   });
 
   function getTeacherAssignmentScope(teacherId: number): {
@@ -827,22 +929,26 @@ export function createApiRouter(): express.Router {
     }
 
     let nextHash = existing.password_hash;
+    let passwordChanged = false;
     if (typeof newPassword === 'string' && newPassword.length > 0) {
       if (newPassword.length < 6 || newPassword.length > 128) {
         res.status(400).json({ error: 'Kata sandi baru harus terdiri dari 6–128 karakter.' });
         return;
       }
       nextHash = hashSecret(newPassword);
+      passwordChanged = true;
     }
 
+    const shouldRevokeSessions =
+      passwordChanged || nextRole !== existing.role || nextNip !== existing.nip;
+
     try {
-      db.prepare('UPDATE teachers SET name = ?, nip = ?, role = ?, password_hash = ? WHERE id = ?').run(
-        nextName,
-        nextNip,
-        nextRole,
-        nextHash,
-        targetId
-      );
+      db.prepare(
+        `UPDATE teachers
+         SET name = ?, nip = ?, role = ?, password_hash = ?,
+             token_version = CASE WHEN ? = 1 THEN COALESCE(token_version, 1) + 1 ELSE COALESCE(token_version, 1) END
+         WHERE id = ?`
+      ).run(nextName, nextNip, nextRole, nextHash, shouldRevokeSessions ? 1 : 0, targetId);
       const updated = db
         .prepare('SELECT id, name, nip, role, created_at FROM teachers WHERE id = ?')
         .get(targetId);
@@ -875,7 +981,9 @@ export function createApiRouter(): express.Router {
       }
 
       const newPassword = trimmed || generateTeacherPassword(8);
-      db.prepare('UPDATE teachers SET password_hash = ? WHERE id = ?').run(hashSecret(newPassword), targetId);
+      db.prepare(
+        'UPDATE teachers SET password_hash = ?, token_version = COALESCE(token_version, 1) + 1 WHERE id = ?'
+      ).run(hashSecret(newPassword), targetId);
 
       res.json({
         teacherId: teacher.id,
@@ -1081,9 +1189,14 @@ export function createApiRouter(): express.Router {
       const insertStmt = db.prepare(
         'INSERT INTO teachers (name, nip, password_hash, role) VALUES (?, ?, ?, ?)'
       );
-      const updateInfoStmt = db.prepare('UPDATE teachers SET name = ?, role = ? WHERE id = ?');
+      const updateInfoStmt = db.prepare(
+        `UPDATE teachers
+         SET name = ?, role = ?,
+             token_version = CASE WHEN role != ? THEN COALESCE(token_version, 1) + 1 ELSE COALESCE(token_version, 1) END
+         WHERE id = ?`
+      );
       const updateWithPassStmt = db.prepare(
-        'UPDATE teachers SET name = ?, role = ?, password_hash = ? WHERE id = ?'
+        'UPDATE teachers SET name = ?, role = ?, password_hash = ?, token_version = COALESCE(token_version, 1) + 1 WHERE id = ?'
       );
 
       const runImport = db.transaction(() => {
@@ -1180,7 +1293,7 @@ export function createApiRouter(): express.Router {
               updateWithPassStmt.run(name, role, hashSecret(rawPass), existing.id);
               importedCredentials.push({ name, nip, role, password: rawPass, action: 'UPDATED' });
             } else {
-              updateInfoStmt.run(name, role, existing.id);
+              updateInfoStmt.run(name, role, role, existing.id);
               importedCredentials.push({
                 name,
                 nip,
