@@ -216,6 +216,9 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
     if (busyId !== null) return;
     const prevActive = getEffectiveActive(pkg);
     const nextActive = prevActive === 1 ? 0 : 1;
+    if (nextActive === 0 && confirmRotateId === pkg.id) {
+      setConfirmRotateId(null);
+    }
     setBusyId(pkg.id);
     setOptimisticActive((prev) => ({ ...prev, [pkg.id]: nextActive }));
     try {
@@ -237,7 +240,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
   }
 
   async function handleRotateToken(pkg: ExamPackage) {
-    if (busyId !== null) return;
+    if (busyId !== null || getEffectiveActive(pkg) !== 1) return;
     setBusyId(pkg.id);
     try {
       const res = await teacherApi.rotateToken(token, pkg.id);
@@ -254,7 +257,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
   }
 
   async function handleOpenQr(pkg: ExamPackage) {
-    if (qrLoading) return;
+    if (qrLoading || getEffectiveActive(pkg) !== 1) return;
     setQrLoading(true);
     try {
       const portalBaseUrl = `${window.location.origin}${window.location.pathname}`;
@@ -676,7 +679,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
 
                   <div className="flex flex-wrap items-center gap-2">
                     {!isProctorOnly && (
-                      confirmRotateId === pkg.id ? (
+                      isPkgActive && confirmRotateId === pkg.id ? (
                         <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-100 rounded-lg">
                           <span className="text-[11px] font-semibold text-slate-700">Rotasi token?</span>
                           <button
@@ -697,30 +700,62 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                           </button>
                         </div>
                       ) : (
-                        <button
-                          type="button"
-                          disabled={isBusy}
-                          onClick={() => {
-                            setDeleteTargetPkg(null);
-                            setConfirmRotateId(pkg.id);
-                          }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                        <span
+                          title={
+                            isPkgActive
+                              ? 'Klik untuk mengacak / merotasi token masuk ujian'
+                              : 'Aktifkan paket ujian terlebih dahulu untuk merotasi token'
+                          }
+                          className={`inline-flex ${!isPkgActive ? 'cursor-not-allowed' : ''}`}
                         >
-                          <RefreshCw className={`w-3.5 h-3.5 ${isBusy ? 'animate-spin' : ''}`} aria-hidden="true" />
-                          Acak / Rotate Token
-                        </button>
+                          <button
+                            type="button"
+                            disabled={isBusy || !isPkgActive}
+                            onClick={() => {
+                              if (!isPkgActive) return;
+                              setDeleteTargetPkg(null);
+                              setConfirmRotateId(pkg.id);
+                            }}
+                            aria-label={
+                              isPkgActive
+                                ? `Acak / Rotate Token paket ${pkg.title}`
+                                : `Acak / Rotate Token nonaktif karena paket ${pkg.title} belum diaktifkan`
+                            }
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 disabled:pointer-events-none rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                          >
+                            <RefreshCw className={`w-3.5 h-3.5 ${isBusy ? 'animate-spin' : ''}`} aria-hidden="true" />
+                            Acak / Rotate Token
+                          </button>
+                        </span>
                       )
                     )}
 
-                    <button
-                      type="button"
-                      disabled={qrLoading}
-                      onClick={() => handleOpenQr(pkg)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 hover:bg-blue-100 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    <span
+                      title={
+                        isPkgActive
+                          ? 'Klik untuk menampilkan QR Code & tautan ujian'
+                          : 'Aktifkan paket ujian terlebih dahulu untuk menampilkan QR Code'
+                      }
+                      className={`inline-flex ${!isPkgActive ? 'cursor-not-allowed' : ''}`}
                     >
-                      <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
-                      Tampilkan QR
-                    </button>
+                      <button
+                        type="button"
+                        disabled={qrLoading || !isPkgActive}
+                        onClick={() => {
+                          if (!isPkgActive) return;
+                          handleOpenQr(pkg);
+                        }}
+                        aria-label={
+                          isPkgActive
+                            ? `Tampilkan QR paket ${pkg.title}`
+                            : `Tampilkan QR nonaktif karena paket ${pkg.title} belum diaktifkan`
+                        }
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 hover:bg-blue-100 disabled:opacity-50 disabled:pointer-events-none rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
+                        Tampilkan QR
+                      </button>
+                    </span>
                   </div>
                 </div>
 
