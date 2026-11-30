@@ -144,7 +144,6 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   // Print participant cards modal state
   const [showPrintModal, setShowPrintModal] = useState(false);
   const [printCardHeader, setPrintCardHeader] = useState('Kartu Peserta Ujian Semester');
-  const [printShowPin, setPrintShowPin] = useState(true);
 
   // Admin Bulk PIN Generation modal state
   const [showBulkPinModal, setShowBulkPinModal] = useState(false);
@@ -1913,7 +1912,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             </div>
 
             <div className="px-4 sm:px-6 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
-              <div className="flex flex-wrap items-center gap-3 flex-1 min-w-0 sm:min-w-[240px]">
+              <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0 sm:min-w-[240px]">
                 <input
                   type="text"
                   value={printCardHeader}
@@ -1921,21 +1920,26 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                   placeholder="Judul kartu peserta..."
                   className="px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg w-full sm:w-64 focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
-                <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={printShowPin}
-                    onChange={(e) => setPrintShowPin(e.target.checked)}
-                    className="rounded border-slate-300 text-blue-700"
-                  />
-                  Tampilkan PIN Semester di Kartu
-                </label>
+                <select
+                  aria-label="Filter Kelas Kartu Peserta"
+                  value={selectedClassId}
+                  onChange={(e) => setSelectedClassId(e.target.value)}
+                  className="w-full sm:w-48 px-3 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                >
+                  <option value="ALL">{isAdmin ? 'Semua Kelas' : 'Semua Kelas Saya'}</option>
+                  {classes.map((c) => (
+                    <option key={c.id} value={String(c.id)}>
+                      Kelas {c.name}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <button
                 type="button"
+                disabled={loading || filteredStudents.length === 0}
                 onClick={handleTriggerPrintCards}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-50 rounded-lg cursor-pointer shrink-0"
               >
                 <Printer className="w-3.5 h-3.5" aria-hidden="true" />
                 Cetak / Simpan PDF
@@ -1943,15 +1947,24 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             </div>
 
             <div className="flex-1 min-h-0 overflow-y-auto scrollbar-stable p-4 sm:p-6 bg-slate-100">
-              <div id="printable-student-cards" className="space-y-5">
-                {studentCardPages.map((pageCards, pageIdx) => (
-                  <div
-                    key={pageIdx}
-                    className={`print-card-page bg-white p-4 rounded-xl border border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-3.5 ${
-                      pageCards.length >= 9 ? 'print-card-page--full' : ''
-                    }`}
-                  >
-                    {pageCards.map((st) => (
+              {loading ? (
+                <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-xs text-slate-500">
+                  Memuat daftar kartu peserta...
+                </div>
+              ) : filteredStudents.length === 0 ? (
+                <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-xs text-slate-500">
+                  Tidak ada siswa yang sesuai dengan filter kelas saat ini.
+                </div>
+              ) : (
+                <div id="printable-student-cards" className="space-y-5">
+                  {studentCardPages.map((pageCards, pageIdx) => (
+                    <div
+                      key={pageIdx}
+                      className={`print-card-page bg-white p-4 rounded-xl border border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-3.5 ${
+                        pageCards.length >= 9 ? 'print-card-page--full' : ''
+                      }`}
+                    >
+                      {pageCards.map((st) => (
                       <div
                         key={st.id}
                         className="print-card-item border border-slate-300 rounded-lg p-3 bg-white flex flex-col gap-2"
@@ -1982,7 +1995,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                           <div>
                             <div className="text-[9px] text-slate-500">PIN Semester</div>
                             <div className="font-mono font-bold text-blue-700 tracking-wider tabular-nums text-xs">
-                              {printShowPin ? st.semester_pin || '—' : '••••••'}
+                              {st.semester_pin || '—'}
                             </div>
                           </div>
                         </div>
@@ -1991,10 +2004,11 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                           Gunakan NIS &amp; PIN di atas untuk masuk melalui aplikasi Exambro atau Portal Ujian Siswa.
                         </div>
                       </div>
-                    ))}
-                  </div>
-                ))}
-              </div>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
           {typeof document !== 'undefined' &&
@@ -2038,7 +2052,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                           <div>
                             <div className="text-[9px] text-slate-500">PIN Semester</div>
                             <div className="font-mono font-bold text-blue-700 tracking-wider tabular-nums text-xs">
-                              {printShowPin ? st.semester_pin || '—' : '••••••'}
+                              {st.semester_pin || '—'}
                             </div>
                           </div>
                         </div>
