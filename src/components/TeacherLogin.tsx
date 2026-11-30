@@ -33,10 +33,10 @@ export const TeacherLogin: React.FC<TeacherLoginProps> = ({ onSuccess, onOpenStu
   return (
     <div className="min-h-screen lg:h-screen lg:overflow-hidden bg-slate-50 flex flex-col">
       {/* Top Bar Contract: 3 clean zones */}
-      <header className="bg-white border-b border-slate-200 px-6 py-3 flex items-center justify-between gap-8 shrink-0">
-        <div className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
+      <header className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex items-center justify-between gap-3 sm:gap-8 shrink-0">
+        <div className="flex items-center gap-2 whitespace-nowrap shrink-0">
           <ShieldCheck className="w-5 h-5 text-blue-700" aria-hidden="true" />
-          <span className="font-display text-lg font-bold tracking-tight text-slate-900">
+          <span className="font-display text-base sm:text-lg font-bold tracking-tight text-slate-900">
             ExamFlow Pro
           </span>
         </div>
@@ -49,18 +49,18 @@ export const TeacherLogin: React.FC<TeacherLoginProps> = ({ onSuccess, onOpenStu
           <button
             type="button"
             onClick={onOpenStudentPortal}
-            className="inline-flex items-center gap-2 px-3.5 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2 sm:py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Smartphone className="w-4 h-4" aria-hidden="true" />
-            Portal Ujian Siswa
+            <Smartphone className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Portal Siswa</span>
           </button>
         </div>
       </header>
 
-      <main className="flex-1 min-h-0 flex items-center justify-center px-6 py-5 lg:py-4">
+      <main className="flex-1 min-h-0 flex items-center justify-center px-4 sm:px-6 py-5 lg:py-4">
         <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-stretch">
-          {/* Left Institutional Summary */}
-          <div className="lg:col-span-6 flex flex-col justify-between bg-white border border-slate-200 rounded-xl p-6">
+          {/* Institutional Summary (second on mobile/tablet, left on desktop) */}
+          <div className="order-2 lg:order-1 lg:col-span-6 flex flex-col justify-between bg-white border border-slate-200 rounded-xl p-5 sm:p-6">
             <div>
               <p className="text-xs font-medium text-blue-700 mb-2">
                 Sistem Asesmen Terpadu · Integrasi Android Exambro
@@ -73,17 +73,17 @@ export const TeacherLogin: React.FC<TeacherLoginProps> = ({ onSuccess, onOpenStu
               </p>
 
               <div className="space-y-2.5 border-t border-slate-100 pt-4 text-xs sm:text-sm">
-                <div className="flex items-start justify-between gap-4">
+                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-0.5 sm:gap-4">
                   <span className="font-medium text-slate-800">Multi-Mapel &amp; Multi-Kelas</span>
-                  <span className="text-xs text-slate-500 text-right">Dikelola terpusat lewat Master Data</span>
+                  <span className="text-xs text-slate-500 sm:text-right">Dikelola terpusat lewat Master Data</span>
                 </div>
-                <div className="flex items-start justify-between gap-4">
+                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-0.5 sm:gap-4">
                   <span className="font-medium text-slate-800">Keamanan PIN &amp; QR</span>
-                  <span className="text-xs text-slate-500 text-right">Hash scrypt · AES-256-GCM</span>
+                  <span className="text-xs text-slate-500 sm:text-right">Hash scrypt · AES-256-GCM</span>
                 </div>
-                <div className="flex items-start justify-between gap-4">
+                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-0.5 sm:gap-4">
                   <span className="font-medium text-slate-800">Live Proctoring</span>
-                  <span className="text-xs text-slate-500 text-right">Monitoring &amp; Kontrol Sesi Langsung</span>
+                  <span className="text-xs text-slate-500 sm:text-right">Monitoring &amp; Kontrol Sesi Langsung</span>
                 </div>
               </div>
             </div>
@@ -96,8 +96,8 @@ export const TeacherLogin: React.FC<TeacherLoginProps> = ({ onSuccess, onOpenStu
             </div>
           </div>
 
-          {/* Right Sign-in Form */}
-          <div className="lg:col-span-6 bg-white border border-slate-200 rounded-xl p-6 flex flex-col justify-center">
+          {/* Sign-in Form (first on mobile/tablet, right on desktop) */}
+          <div className="order-1 lg:order-2 lg:col-span-6 bg-white border border-slate-200 rounded-xl p-5 sm:p-6 flex flex-col justify-center">
             <h2 className="font-display text-lg lg:text-xl font-bold text-slate-900 mb-1">Masuk Dasbor Guru</h2>
             <p className="text-xs sm:text-sm text-slate-500 mb-4">
               Gunakan NIP atau ID akun terdaftar untuk mengelola paket ujian dan memantau sesi siswa.

@@ -686,7 +686,7 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Header & Sub-tab Switcher */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-4">
+      <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 flex flex-col gap-4">
         <div className="min-w-0">
           <h2 className="font-display text-lg font-bold text-slate-900">
             Administrasi Guru, Mata Pelajaran &amp; Kelas
@@ -697,7 +697,7 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
-          <div className="inline-flex flex-wrap items-center bg-slate-100 p-1 rounded-lg shrink-0">
+          <div className="inline-flex flex-nowrap items-center bg-slate-100 p-1 rounded-lg max-w-full overflow-x-auto no-scrollbar shrink-0">
             <button
               type="button"
               onClick={() => setSubTab('teachers')}
@@ -744,22 +744,22 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
       {subTab === 'teachers' && (
         <div className="space-y-5">
           {/* Summary Stats */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="bg-white border border-slate-200 rounded-xl p-4">
-              <div className="text-xs font-medium text-slate-500">Total Akun Terdaftar</div>
-              <div className="font-mono text-2xl font-bold text-slate-900 tabular-nums mt-1">
+          <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
+            <div className="bg-white border border-slate-200 rounded-xl p-3 sm:p-4 flex flex-col justify-between">
+              <div className="text-[11px] sm:text-xs font-medium text-slate-500 leading-tight">Total Akun Terdaftar</div>
+              <div className="font-mono text-xl sm:text-2xl font-bold text-slate-900 tabular-nums mt-1">
                 {teachers.length}
               </div>
             </div>
-            <div className="bg-white border border-slate-200 rounded-xl p-4">
-              <div className="text-xs font-medium text-slate-500">Admin Sekolah</div>
-              <div className="font-mono text-2xl font-bold text-blue-700 tabular-nums mt-1">
+            <div className="bg-white border border-slate-200 rounded-xl p-3 sm:p-4 flex flex-col justify-between">
+              <div className="text-[11px] sm:text-xs font-medium text-slate-500 leading-tight">Admin Sekolah</div>
+              <div className="font-mono text-xl sm:text-2xl font-bold text-blue-700 tabular-nums mt-1">
                 {adminCount}
               </div>
             </div>
-            <div className="bg-white border border-slate-200 rounded-xl p-4">
-              <div className="text-xs font-medium text-slate-500">Guru Mata Pelajaran</div>
-              <div className="font-mono text-2xl font-bold text-slate-900 tabular-nums mt-1">
+            <div className="bg-white border border-slate-200 rounded-xl p-3 sm:p-4 flex flex-col justify-between">
+              <div className="text-[11px] sm:text-xs font-medium text-slate-500 leading-tight">Guru Mata Pelajaran</div>
+              <div className="font-mono text-xl sm:text-2xl font-bold text-slate-900 tabular-nums mt-1">
                 {teacherCount}
               </div>
             </div>
@@ -835,7 +835,7 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
+                <table className="w-full min-w-[820px] xl:min-w-0 text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                       <th className="py-3 px-4">Nama &amp; NIP / ID</th>
@@ -1050,7 +1050,7 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
+                <table className="w-full min-w-[540px] sm:min-w-0 text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                       <th className="py-3 px-4">Kode</th>
@@ -1151,7 +1151,7 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
+                <table className="w-full min-w-[540px] sm:min-w-0 text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                       <th className="py-3 px-4">Nama Kelas</th>
@@ -1237,7 +1237,7 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
             if (!isDirty) setShowTeacherModal(false);
           }}
         >
-          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-6 shadow-xl">
+          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-4 sm:p-6 max-h-[90vh] overflow-y-auto shadow-xl">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-display text-base font-bold text-slate-900">
                 {editingTeacher ? 'Edit Akun Guru' : 'Tambah Akun Guru Baru'}
@@ -1357,7 +1357,7 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
             if (e.target === e.currentTarget) setRevealedCredential(null);
           }}
         >
-          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-sm p-6 shadow-xl">
+          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-sm p-4 sm:p-6 max-h-[90vh] overflow-y-auto shadow-xl">
             <h3 className="font-display text-base font-bold text-slate-900">{revealedCredential.title}</h3>
             <p className="text-xs text-slate-500 mt-1">
               Berikan kredensial berikut kepada guru yang bersangkutan. Guru dapat mengganti kata sandinya sendiri setelah login.
@@ -1430,7 +1430,7 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
             }}
           >
             <div className="bg-white border border-slate-200 rounded-xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden shadow-xl">
-              <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
+              <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
                 <div>
                   <h3 className="font-display text-base font-bold text-slate-900">Tugaskan Mapel &amp; Kelas</h3>
                   <p className="text-xs text-slate-500 mt-0.5">{assignTarget.name}</p>
@@ -1445,7 +1445,7 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
                 </button>
               </div>
 
-              <form onSubmit={handleAddAssignment} className="p-6 space-y-4 overflow-y-auto">
+              <form onSubmit={handleAddAssignment} className="p-4 sm:p-6 space-y-4 overflow-y-auto">
                 {assignError && (
                   <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs font-medium text-red-700">
                     {assignError}
@@ -1605,12 +1605,12 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
           }}
         >
           <div className="bg-white border border-slate-200 rounded-xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden shadow-xl">
-            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4 shrink-0">
-              <div className="flex items-center gap-2.5">
+            <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200 flex items-center justify-between gap-4 shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
                 <FileSpreadsheet className="w-5 h-5 text-blue-700 shrink-0" />
-                <div>
-                  <h3 className="font-display text-base font-bold text-slate-900">Import Akun Guru via CSV / Excel</h3>
-                  <p className="text-xs text-slate-500">
+                <div className="min-w-0">
+                  <h3 className="font-display text-sm sm:text-base font-bold text-slate-900 truncate">Import Akun Guru via CSV / Excel</h3>
+                  <p className="text-xs text-slate-500 truncate">
                     Tambah banyak akun guru sekaligus. Jika kolom password dikosongkan, sistem membuatkan kata sandi acak otomatis.
                   </p>
                 </div>
@@ -1619,18 +1619,18 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
                 type="button"
                 disabled={importing}
                 onClick={() => setShowImportModal(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 disabled:opacity-50 rounded-lg hover:bg-slate-100 cursor-pointer"
+                className="p-1.5 text-slate-400 hover:text-slate-700 disabled:opacity-50 rounded-lg hover:bg-slate-100 shrink-0 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {importResult && (
-              <div className="px-6 pt-3 border-b border-slate-200 flex items-center gap-2 bg-slate-50 shrink-0">
+              <div className="px-4 sm:px-6 pt-3 border-b border-slate-200 flex items-center gap-2 bg-slate-50 overflow-x-auto no-scrollbar shrink-0">
                 <button
                   type="button"
                   onClick={() => setImportModalTab('input')}
-                  className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
+                  className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     importModalTab === 'input'
                       ? 'border-blue-700 text-blue-700'
                       : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -1641,7 +1641,7 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setImportModalTab('result')}
-                  className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
+                  className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     importModalTab === 'result'
                       ? 'border-blue-700 text-blue-700'
                       : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -1652,7 +1652,7 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
               </div>
             )}
 
-            <div className="flex-1 overflow-y-auto scrollbar-stable p-6">
+            <div className="flex-1 overflow-y-auto scrollbar-stable p-4 sm:p-6">
               {importModalTab === 'input' ? (
                 <form id="import-teachers-form" onSubmit={handleImportTeachersSubmit} className="space-y-4">
                   <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-600 space-y-2">
@@ -1767,8 +1767,8 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
                             </button>
                           </div>
                         </div>
-                        <div className="max-h-56 overflow-y-auto scrollbar-stable">
-                          <table className="w-full text-left border-collapse text-xs">
+                        <div className="max-h-56 overflow-auto scrollbar-stable">
+                          <table className="w-full min-w-[540px] sm:min-w-0 text-left border-collapse text-xs">
                             <thead>
                               <tr className="border-b border-slate-200 bg-white text-[11px] font-semibold text-slate-500">
                                 <th className="py-2 px-4">Nama</th>
@@ -1822,11 +1822,11 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
               )}
             </div>
 
-            <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3 shrink-0">
+            <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-t border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 shrink-0">
               <span className="text-[11px] text-slate-500">
                 Format: Nama Lengkap, NIP / ID Login, Role (TEACHER/ADMIN), Password (opsional)
               </span>
-              <div className="flex items-center gap-3 shrink-0">
+              <div className="flex items-center justify-end gap-3 shrink-0">
                 <button
                   type="button"
                   disabled={importing}
@@ -1865,7 +1865,7 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
             if (!isDirty) setShowSubjectModal(false);
           }}
         >
-          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-6 shadow-xl">
+          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-4 sm:p-6 max-h-[90vh] overflow-y-auto shadow-xl">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-display text-base font-bold text-slate-900">
                 {editingSubject ? 'Edit Mata Pelajaran' : 'Tambah Mata Pelajaran Baru'}
@@ -1952,7 +1952,7 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
             if (!isDirty) setShowClassModal(false);
           }}
         >
-          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-6 shadow-xl">
+          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-4 sm:p-6 max-h-[90vh] overflow-y-auto shadow-xl">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-display text-base font-bold text-slate-900">
                 {editingClass ? 'Edit Data Kelas' : 'Tambah Kelas Baru'}
@@ -2039,7 +2039,7 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
             }
           }}
         >
-          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-6 shadow-xl">
+          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-4 sm:p-6 max-h-[90vh] overflow-y-auto shadow-xl">
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-start gap-3">
                 <div className="w-9 h-9 rounded-lg bg-red-50 border border-red-200 flex items-center justify-center shrink-0">
@@ -2105,7 +2105,7 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
             }
           }}
         >
-          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-6 shadow-xl">
+          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-4 sm:p-6 max-h-[90vh] overflow-y-auto shadow-xl">
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-start gap-3">
                 <div className="w-9 h-9 rounded-lg bg-red-50 border border-red-200 flex items-center justify-center shrink-0">
@@ -2169,7 +2169,7 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
             }
           }}
         >
-          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-6 shadow-xl">
+          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-4 sm:p-6 max-h-[90vh] overflow-y-auto shadow-xl">
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-start gap-3">
                 <div className="w-9 h-9 rounded-lg bg-red-50 border border-red-200 flex items-center justify-center shrink-0">

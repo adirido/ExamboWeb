@@ -284,7 +284,7 @@ export const GradeRecapView: React.FC<GradeRecapViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Header & Package Selector */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-4">
+      <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 flex flex-col gap-4">
         <div className="min-w-0">
           <h2 className="font-display text-lg font-bold text-slate-900">
             {isProctorOnly ? 'Status Penyelesaian Peserta Ujian' : 'Rekap Nilai, Analitik & Lembar Jawaban'}
@@ -351,7 +351,7 @@ export const GradeRecapView: React.FC<GradeRecapViewProps> = ({
       </div>
 
       {pkgInfo && !isProctorOnly && (
-        <div className="bg-white border border-slate-200 rounded-xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs text-slate-600">
+        <div className="bg-white border border-slate-200 rounded-xl px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs text-slate-600">
           <div className="font-display font-bold text-slate-900">{SCHOOL_NAME}</div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span>Kelas: <strong className="text-slate-900">{pkgInfo.className}</strong></span>
@@ -372,10 +372,10 @@ export const GradeRecapView: React.FC<GradeRecapViewProps> = ({
 
       {/* 4 Summary Metric Cards */}
       {isProctorOnly ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4">
             <div className="text-xs font-medium text-slate-500">Total Peserta Kelas</div>
-            <div className="font-mono text-2xl font-bold text-slate-900 tabular-nums mt-1">
+            <div className="font-mono text-xl sm:text-2xl font-bold text-slate-900 tabular-nums mt-1">
               {records.length}
             </div>
             <div className="text-[11px] text-slate-500 mt-1">
@@ -383,9 +383,9 @@ export const GradeRecapView: React.FC<GradeRecapViewProps> = ({
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl p-4">
+          <div className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4">
             <div className="text-xs font-medium text-slate-500">Sudah Selesai</div>
-            <div className="font-mono text-2xl font-bold text-emerald-700 tabular-nums mt-1">
+            <div className="font-mono text-xl sm:text-2xl font-bold text-emerald-700 tabular-nums mt-1">
               {completedRecords.length}
             </div>
             <div className="text-[11px] text-slate-500 mt-1">
@@ -393,9 +393,9 @@ export const GradeRecapView: React.FC<GradeRecapViewProps> = ({
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl p-4">
+          <div className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4">
             <div className="text-xs font-medium text-slate-500">Aktif / Terkunci</div>
-            <div className="font-mono text-2xl font-bold text-blue-700 tabular-nums mt-1">
+            <div className="font-mono text-xl sm:text-2xl font-bold text-blue-700 tabular-nums mt-1">
               {inProgressOrLockedCount}
             </div>
             <div className="text-[11px] text-slate-500 mt-1">
@@ -403,9 +403,9 @@ export const GradeRecapView: React.FC<GradeRecapViewProps> = ({
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl p-4">
+          <div className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4">
             <div className="text-xs font-medium text-slate-500">Belum Mulai</div>
-            <div className="font-mono text-2xl font-bold text-slate-700 tabular-nums mt-1">
+            <div className="font-mono text-xl sm:text-2xl font-bold text-slate-700 tabular-nums mt-1">
               {notStartedRecapCount}
             </div>
             <div className="text-[11px] text-slate-500 mt-1">
@@ -414,21 +414,21 @@ export const GradeRecapView: React.FC<GradeRecapViewProps> = ({
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-white border border-slate-200 rounded-xl p-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4">
             <div className="text-xs font-medium text-slate-500">Peserta Selesai</div>
-            <div className="font-mono text-2xl font-bold text-slate-900 tabular-nums mt-1">
+            <div className="font-mono text-xl sm:text-2xl font-bold text-slate-900 tabular-nums mt-1">
               {submittedRecords.length}
-              <span className="text-sm font-normal text-slate-400"> / {records.length}</span>
+              <span className="text-xs sm:text-sm font-normal text-slate-400"> / {records.length}</span>
             </div>
             <div className="text-[11px] text-slate-500 mt-1">
               {pkgInfo ? `${pkgInfo.subjectName} · Kelas ${pkgInfo.className}` : 'Memuat paket...'}
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl p-4">
+          <div className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4">
             <div className="text-xs font-medium text-slate-500">Rata-rata Nilai</div>
-            <div className="font-mono text-2xl font-bold text-slate-900 tabular-nums mt-1">
+            <div className="font-mono text-xl sm:text-2xl font-bold text-slate-900 tabular-nums mt-1">
               {avgScore}
             </div>
             <div className="text-[11px] text-slate-500 font-mono tabular-nums mt-1">
@@ -437,11 +437,11 @@ export const GradeRecapView: React.FC<GradeRecapViewProps> = ({
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl p-4">
+          <div className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4">
             <div className="text-xs font-medium text-slate-500">
               Tuntas (Nilai &ge; {kkm})
             </div>
-            <div className="font-mono text-2xl font-bold text-emerald-700 tabular-nums mt-1">
+            <div className="font-mono text-xl sm:text-2xl font-bold text-emerald-700 tabular-nums mt-1">
               {passedCount}
               <span className="text-xs font-semibold text-emerald-600 ml-1.5">({passRate}%)</span>
             </div>
@@ -450,11 +450,11 @@ export const GradeRecapView: React.FC<GradeRecapViewProps> = ({
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl p-4">
+          <div className="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-4">
             <div className="text-xs font-medium text-slate-500">
               Remedial (Nilai &lt; {kkm})
             </div>
-            <div className="font-mono text-2xl font-bold text-amber-700 tabular-nums mt-1">
+            <div className="font-mono text-xl sm:text-2xl font-bold text-amber-700 tabular-nums mt-1">
               {remedialCount}
             </div>
             <div className="text-[11px] text-slate-500 mt-1">
@@ -466,11 +466,11 @@ export const GradeRecapView: React.FC<GradeRecapViewProps> = ({
 
       {/* Sub-tabs & Filter Controls */}
       <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="inline-flex items-center bg-slate-100 p-1 rounded-lg self-start lg:self-auto">
+        <div className="inline-flex items-center bg-slate-100 p-1 rounded-lg max-w-full overflow-x-auto no-scrollbar self-start lg:self-auto">
           <button
             type="button"
             onClick={() => setSubTab('scores')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+            className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               subTab === 'scores'
                 ? 'bg-white text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -483,7 +483,7 @@ export const GradeRecapView: React.FC<GradeRecapViewProps> = ({
             <button
               type="button"
               onClick={() => setSubTab('analytics')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+              className={`inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 subTab === 'analytics'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -495,7 +495,7 @@ export const GradeRecapView: React.FC<GradeRecapViewProps> = ({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 sm:gap-2.5 w-full lg:w-auto">
           {!isProctorOnly && (
             <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
               <span>KKM:</span>
@@ -517,7 +517,7 @@ export const GradeRecapView: React.FC<GradeRecapViewProps> = ({
 
           {subTab === 'scores' && (
             <>
-              <div className="relative min-w-[180px]">
+              <div className="relative w-full sm:w-48">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
                 <input
                   type="text"
@@ -541,7 +541,7 @@ export const GradeRecapView: React.FC<GradeRecapViewProps> = ({
                 aria-label="Filter Status Nilai"
                 value={filterMode}
                 onChange={(e) => setFilterMode(e.target.value as RecapFilterMode)}
-                className="px-3 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-700"
+                className="w-full sm:w-auto px-3 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-700"
               >
                 <option value="ALL">Semua Peserta</option>
                 {!isProctorOnly && <option value="PASSED">Tuntas (&ge; {kkm})</option>}
@@ -553,7 +553,7 @@ export const GradeRecapView: React.FC<GradeRecapViewProps> = ({
                 aria-label="Urutkan Daftar Nilai"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as RecapSortMode)}
-                className="px-3 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-700"
+                className="w-full sm:w-auto px-3 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-700"
               >
                 <option value="name">Urutkan: Nama A–Z</option>
                 <option value="nis">Urutkan: NIS</option>
@@ -640,7 +640,7 @@ export const GradeRecapView: React.FC<GradeRecapViewProps> = ({
           )}
 
           <div className="overflow-x-auto">
-            <table className={`w-full ${isProctorOnly ? 'min-w-[560px]' : 'min-w-[900px]'} lg:min-w-0 table-fixed text-left border-collapse`}>
+            <table className={`w-full ${isProctorOnly ? 'min-w-[560px]' : 'min-w-[900px]'} xl:min-w-0 table-fixed text-left border-collapse`}>
               <colgroup>
                 <col className="w-[50px]" />
                 <col className="w-[100px]" />
@@ -881,15 +881,15 @@ export const GradeRecapView: React.FC<GradeRecapViewProps> = ({
             aria-label="Lembar Jawaban Siswa"
             className="bg-white border border-slate-200 rounded-xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden shadow-xl"
           >
-            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4 shrink-0">
+            <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 sm:gap-4 shrink-0">
               {reviewLoading ? (
                 <div className="text-sm font-semibold text-slate-700">Memuat lembar jawaban siswa...</div>
               ) : reviewData ? (
-                <div>
-                  <h3 className="font-display text-base font-bold text-slate-900">
+                <div className="min-w-0">
+                  <h3 className="font-display text-sm sm:text-base font-bold text-slate-900 truncate">
                     Lembar Jawaban: {reviewData.student.name}
                   </h3>
-                  <p className="text-xs text-slate-500 mt-0.5 font-mono">
+                  <p className="text-xs text-slate-500 mt-0.5 font-mono truncate">
                     NIS: {reviewData.student.nis} · Kelas {reviewData.student.className} ·{' '}
                     {reviewData.package.title}
                   </p>
@@ -901,7 +901,7 @@ export const GradeRecapView: React.FC<GradeRecapViewProps> = ({
                   <button
                     type="button"
                     onClick={handleDownloadAnswerSheetPdf}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg whitespace-nowrap cursor-pointer"
                   >
                     <FileDown className="w-3.5 h-3.5 shrink-0" />
                     Unduh PDF
@@ -919,15 +919,15 @@ export const GradeRecapView: React.FC<GradeRecapViewProps> = ({
             </div>
 
             {reviewLoading ? (
-              <div className="p-8 space-y-3">
+              <div className="p-6 sm:p-8 space-y-3">
                 <div className="h-5 bg-slate-100 rounded w-1/3 animate-pulse" />
                 <div className="h-24 bg-slate-100 rounded w-full animate-pulse" />
                 <div className="h-24 bg-slate-100 rounded w-full animate-pulse" />
               </div>
             ) : reviewData ? (
               <>
-                <div className="px-6 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs shrink-0">
-                  <div className="flex flex-wrap items-center gap-4">
+                <div className="px-4 sm:px-6 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 text-xs shrink-0">
+                  <div className="flex flex-wrap items-center gap-3 sm:gap-4">
                     <span>
                       Nilai:{' '}
                       <strong className="font-mono text-sm text-slate-900 tabular-nums">
@@ -956,7 +956,7 @@ export const GradeRecapView: React.FC<GradeRecapViewProps> = ({
                   </span>
                 </div>
 
-                <div className="flex-1 min-h-0 overflow-y-auto scrollbar-stable p-6 space-y-4">
+                <div className="flex-1 min-h-0 overflow-y-auto scrollbar-stable p-4 sm:p-6 space-y-4">
                   {reviewData.items.map((item) => (
                     <div
                       key={item.questionId}
@@ -1019,11 +1019,11 @@ export const GradeRecapView: React.FC<GradeRecapViewProps> = ({
                   ))}
                 </div>
 
-                <div className="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3 shrink-0">
+                <div className="px-4 sm:px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 shrink-0">
                   <button
                     type="button"
                     onClick={handleDownloadAnswerSheetPdf}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer"
                   >
                     <FileDown className="w-3.5 h-3.5 shrink-0" />
                     Unduh Lembar Jawaban (PDF)

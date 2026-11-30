@@ -44,6 +44,15 @@
   scrollbar-gutter: stable;
 }
 
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 .password-mask {
   -webkit-text-security: disc;
 }

@@ -415,7 +415,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-4">
+      <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 flex flex-col gap-4">
         <div className="min-w-0">
           <h2 className="font-display text-lg font-bold text-slate-900">Bank Soal Paket Ujian</h2>
           <p className="text-xs text-slate-500 mt-1">
@@ -496,16 +496,16 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
         ) : (
           <span />
         )}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
           {questions.length > 0 && (
-            <div className="relative">
+            <div className="relative flex-1 sm:flex-initial">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari teks soal..."
-                className="pl-8 pr-7 py-1.5 text-xs bg-white border border-slate-300 rounded-lg w-48 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="w-full sm:w-48 pl-8 pr-7 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
               />
               {searchQuery && (
                 <button
@@ -613,9 +613,9 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
           {filteredQuestions.map((q) => {
             const originalNumber = questions.findIndex((item) => item.id === q.id) + 1;
             return (
-            <div key={q.id} className="bg-white border border-slate-200 rounded-xl p-6">
-              <div className="flex items-start justify-between gap-4 mb-3">
-                <div className="flex items-center gap-2 text-xs text-slate-500 tabular-nums">
+            <div key={q.id} className="bg-white border border-slate-200 rounded-xl p-4 sm:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-2 sm:gap-4 mb-3">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 tabular-nums">
                   <span className="font-mono font-semibold text-slate-800">Soal #{originalNumber}</span>
                   <span aria-hidden="true">·</span>
                   <span>ID Server: {q.id}</span>
@@ -693,7 +693,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
             }
           }}
         >
-          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-lg p-6 max-h-[92vh] overflow-y-auto">
+          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-lg p-4 sm:p-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h3 className="font-display text-lg font-bold text-slate-900">Tambah Paket Ujian Baru</h3>
@@ -899,10 +899,10 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
             }
           }}
         >
-          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-3xl h-[84vh] max-h-[720px] min-h-[520px] flex flex-col overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4 shrink-0">
+          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-3xl h-[88vh] sm:h-[84vh] max-h-[720px] min-h-[440px] flex flex-col overflow-hidden">
+            <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200 flex items-center justify-between gap-4 shrink-0">
               <div className="min-w-0">
-                <h3 className="font-display text-lg font-bold text-slate-900 truncate">Import Soal ke Paket Ujian</h3>
+                <h3 className="font-display text-base sm:text-lg font-bold text-slate-900 truncate">Import Soal ke Paket Ujian</h3>
                 <p className="text-xs text-slate-500 mt-0.5 truncate">
                   Target: <strong className="text-slate-800">{activePkg.title}</strong> ({activePkg.class_name})
                 </p>
@@ -919,8 +919,8 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
             </div>
 
             {/* Modal Segmented Tab Bar */}
-            <div className="px-6 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-4 overflow-x-hidden shrink-0">
-              <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg overflow-x-hidden">
+            <div className="px-4 sm:px-6 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-4 overflow-x-auto no-scrollbar shrink-0">
+              <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg shrink-0">
                 <button
                   type="button"
                   onClick={() => setImportModalTab('input')}
@@ -950,7 +950,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
               </span>
             </div>
 
-            <div className="flex-1 min-h-0 p-6 overflow-y-auto overflow-x-hidden scrollbar-stable">
+            <div className="flex-1 min-h-0 p-4 sm:p-6 overflow-y-auto overflow-x-hidden scrollbar-stable">
               {importModalTab === 'input' ? (
                 <div className="space-y-4">
                   {/* 1. Toolbar Atas */}
@@ -1090,22 +1090,22 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
                         Ringkasan Hasil Impor Soal
                       </div>
 
-                      <div className="grid grid-cols-3 gap-3">
-                        <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
+                      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                        <div className="p-2.5 sm:p-3 bg-slate-50 border border-slate-200 rounded-lg">
                           <div className="text-[11px] text-slate-600">Total Baris</div>
-                          <div className="font-mono text-xl font-bold text-slate-900 tabular-nums mt-0.5">
+                          <div className="font-mono text-lg sm:text-xl font-bold text-slate-900 tabular-nums mt-0.5">
                             {importResult.summary.totalRows}
                           </div>
                         </div>
-                        <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg">
-                          <div className="text-[11px] text-emerald-800">Soal Ditambahkan</div>
-                          <div className="font-mono text-xl font-bold text-emerald-900 tabular-nums mt-0.5">
+                        <div className="p-2.5 sm:p-3 bg-emerald-50 border border-emerald-200 rounded-lg">
+                          <div className="text-[11px] text-emerald-800">Ditambahkan</div>
+                          <div className="font-mono text-lg sm:text-xl font-bold text-emerald-900 tabular-nums mt-0.5">
                             {importResult.summary.createdCount}
                           </div>
                         </div>
-                        <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
+                        <div className="p-2.5 sm:p-3 bg-red-50 border border-red-200 rounded-lg">
                           <div className="text-[11px] text-red-800">Baris Gagal</div>
-                          <div className="font-mono text-xl font-bold text-red-900 tabular-nums mt-0.5">
+                          <div className="font-mono text-lg sm:text-xl font-bold text-red-900 tabular-nums mt-0.5">
                             {importResult.summary.errorCount}
                           </div>
                         </div>
@@ -1127,11 +1127,11 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
               )}
             </div>
 
-            <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3 shrink-0">
+            <div className="px-4 sm:px-6 py-3.5 sm:py-4 border-t border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 shrink-0">
               <span className="text-[11px] text-slate-500">
                 Format: Pertanyaan, Opsi A, B, C, D, Kunci, Poin
               </span>
-              <div className="flex items-center gap-3 shrink-0">
+              <div className="flex items-center justify-end gap-3 shrink-0">
                 <button
                   type="button"
                   disabled={importing}
@@ -1174,7 +1174,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
             if (!isDirty) setShowEditor(false);
           }}
         >
-          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-xl p-6 max-h-[90vh] overflow-y-auto">
+          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-xl p-4 sm:p-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-display text-lg font-bold text-slate-900">
                 {editingId ? 'Ubah Soal Ujian' : 'Tambah Soal Baru'}
@@ -1279,7 +1279,7 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
             }
           }}
         >
-          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-6 shadow-xl">
+          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-4 sm:p-6 max-h-[90vh] overflow-y-auto shadow-xl">
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-start gap-3">
                 <div className="w-9 h-9 rounded-lg bg-red-50 border border-red-200 flex items-center justify-center shrink-0">

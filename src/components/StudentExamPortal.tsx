@@ -411,20 +411,20 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   if ((!sessionToken || !examData) && isDirectStudentMode) {
     return (
       <div className="min-h-screen bg-slate-50 flex flex-col">
-        <header className="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between gap-6">
-          <div className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
-            <ShieldCheck className="w-5 h-5 text-blue-700" aria-hidden="true" />
-            <span className="font-display text-lg font-bold text-slate-900">
+        <header className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between gap-3 sm:gap-6">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <ShieldCheck className="w-5 h-5 text-blue-700 shrink-0" aria-hidden="true" />
+            <span className="font-display text-base sm:text-lg font-bold text-slate-900 truncate">
               ExamFlow Pro · Ruang Ujian Siswa
             </span>
           </div>
-          <span className="text-xs font-medium text-slate-500 whitespace-nowrap">
+          <span className="hidden sm:inline text-xs font-medium text-slate-500 whitespace-nowrap shrink-0">
             Akses Langsung Peserta
           </span>
         </header>
 
-        <main className="flex-1 flex items-center justify-center p-6">
-          <div className="w-full max-w-md bg-white border border-slate-200 rounded-xl p-6 sm:p-7">
+        <main className="flex-1 flex items-center justify-center p-4 sm:p-6">
+          <div className="w-full max-w-md bg-white border border-slate-200 rounded-xl p-5 sm:p-7">
             <div className="mb-5">
               <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 mb-1.5">
                 <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
@@ -544,14 +544,14 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   if (!sessionToken || !examData) {
     return (
       <div className="min-h-screen bg-slate-50 flex flex-col">
-        <header className="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
-            <Smartphone className="w-5 h-5 text-blue-700" aria-hidden="true" />
-            <span className="font-display text-lg font-bold text-slate-900">
+        <header className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 sm:py-4 flex flex-wrap items-center justify-between gap-2.5 sm:gap-4">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+            <Smartphone className="w-5 h-5 text-blue-700 shrink-0" aria-hidden="true" />
+            <span className="font-display text-base sm:text-lg font-bold text-slate-900 truncate">
               {simulatorMode ? 'Simulator Exambro Pengawas' : 'Portal Ujian Siswa'}
             </span>
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2 shrink-0">
             {routeParams.isSimulator && (
               <button
                 type="button"
@@ -568,26 +568,27 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                     setDeviceId('ANDROID-EXAMBRO-SIM-01');
                   }
                 }}
-                className="px-3 py-2 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 whitespace-nowrap cursor-pointer"
+                className="px-2.5 sm:px-3 py-2 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 whitespace-nowrap cursor-pointer"
               >
-                {simulatorMode ? 'Lihat Mode Siswa' : 'Aktifkan Simulator'}
+                {simulatorMode ? 'Mode Siswa' : 'Simulator'}
               </button>
             )}
             <button
               type="button"
               onClick={onBackToTeacher}
-              className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-slate-700 border border-slate-300 rounded-lg hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2 text-xs font-semibold text-slate-700 border border-slate-300 rounded-lg hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              {simulatorMode ? 'Kembali ke Dasbor Guru' : 'Login Guru'}
+              <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">{simulatorMode ? 'Kembali ke Dasbor Guru' : 'Login Guru'}</span>
+              <span className="sm:hidden">{simulatorMode ? 'Dasbor' : 'Login Guru'}</span>
             </button>
           </div>
         </header>
 
-        <main className="flex-1 flex items-center justify-center p-6">
-          <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <main className="flex-1 flex items-center justify-center p-4 sm:p-6">
+          <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-stretch">
             {/* Left: Active Exam Package Picker (Clean for Students, QR Payload tools only in Simulator) */}
-            <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6 flex flex-col justify-between">
+            <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-4 sm:p-6 flex flex-col justify-between">
               <div>
                 <div className="flex items-center gap-2 text-xs font-semibold text-blue-700 mb-2">
                   <QrCode className="w-4 h-4" />
@@ -665,7 +666,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
             </div>
 
             {/* Right: Exambro Entry Verification Form */}
-            <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6 flex flex-col justify-center">
+            <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-4 sm:p-6 flex flex-col justify-center">
               <div className="mb-5">
                 <div className="text-xs font-semibold text-blue-700 mb-1">Langkah 2 · Verifikasi Peserta &amp; Token</div>
                 <h2 className="font-display text-xl font-bold text-slate-900">
@@ -767,30 +768,30 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   // ==========================
   if (examData.status === 'SUBMITTED') {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <div className="bg-white border border-slate-200 rounded-xl w-full max-w-lg p-8 text-center">
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4 sm:p-6">
+        <div className="bg-white border border-slate-200 rounded-xl w-full max-w-lg p-5 sm:p-8 text-center">
           <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto mb-4" />
-          <h1 className="font-display text-2xl font-bold text-slate-900">Ujian Telah Dikumpulkan</h1>
+          <h1 className="font-display text-xl sm:text-2xl font-bold text-slate-900">Ujian Telah Dikumpulkan</h1>
           <p className="text-sm text-slate-600 mt-2">
             {examData.package.title} · {examData.student.name} ({examData.student.nis})
           </p>
 
-          <div className="mt-6 grid grid-cols-3 gap-4 border-y border-slate-100 py-5">
+          <div className="mt-6 grid grid-cols-3 gap-2 sm:gap-4 border-y border-slate-100 py-4 sm:py-5">
             <div>
-              <div className="text-xs text-slate-500">Nilai Akhir</div>
-              <div className="font-mono text-2xl font-bold text-blue-700 mt-1 tabular-nums">
+              <div className="text-[11px] sm:text-xs text-slate-500">Nilai Akhir</div>
+              <div className="font-mono text-lg sm:text-2xl font-bold text-blue-700 mt-1 tabular-nums">
                 {examData.result?.score ?? '-'}
               </div>
             </div>
             <div>
-              <div className="text-xs text-slate-500">Jawaban Benar</div>
-              <div className="font-mono text-2xl font-bold text-slate-900 mt-1 tabular-nums">
+              <div className="text-[11px] sm:text-xs text-slate-500">Jawaban Benar</div>
+              <div className="font-mono text-lg sm:text-2xl font-bold text-slate-900 mt-1 tabular-nums">
                 {examData.result?.correctCount ?? 0}/{examData.result?.totalQuestions ?? 0}
               </div>
             </div>
             <div>
-              <div className="text-xs text-slate-500">Pelanggaran</div>
-              <div className="font-mono text-2xl font-bold text-slate-900 mt-1 tabular-nums">
+              <div className="text-[11px] sm:text-xs text-slate-500">Pelanggaran</div>
+              <div className="font-mono text-lg sm:text-2xl font-bold text-slate-900 mt-1 tabular-nums">
                 {examData.violationCount}x
               </div>
             </div>
@@ -834,8 +835,8 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
   // ==========================
   if (examData.status === 'LOCKED_VIOLATION') {
     return (
-      <div className="min-h-screen bg-slate-900 flex items-center justify-center p-6">
-        <div className="bg-white border border-red-300 rounded-xl w-full max-w-md p-8 text-center">
+      <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4 sm:p-6">
+        <div className="bg-white border border-red-300 rounded-xl w-full max-w-md p-5 sm:p-8 text-center">
           <ShieldAlert className="w-12 h-12 text-red-700 mx-auto mb-4" />
           <h1 className="font-display text-xl font-bold text-slate-900">Sesi Ujian Terkunci</h1>
           <p className="text-sm text-slate-600 mt-2 leading-relaxed">
@@ -848,7 +849,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
             <div className="text-blue-700 font-medium pt-1">Menunggu sinyal pembukaan kunci secara otomatis...</div>
           </div>
 
-          <div className="mt-6 flex items-center justify-center gap-3">
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
               onClick={() => loadExamSession(sessionToken)}
@@ -937,7 +938,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
       </header>
 
       {/* Proctoring Bar (real guard in direct mode, simulation controls in simulator mode) */}
-      <div className="bg-slate-900 text-slate-100 px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div className="bg-slate-900 text-slate-100 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 text-xs">
         <div className="flex flex-wrap items-center gap-4">
           <span className="font-semibold text-slate-200">
             Pelanggaran Tercatat: <span className="font-mono text-amber-400 tabular-nums">{examData.violationCount}/{examData.maxViolationsAllowed}</span>
@@ -980,13 +981,13 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
       </div>
 
       {examAlert && (
-        <div className="max-w-6xl w-full mx-auto px-6 pt-4">
+        <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 pt-3 sm:pt-4">
           <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-xl text-xs font-medium text-amber-900 flex items-center justify-between gap-4">
             <span className="flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
               {examAlert}
             </span>
-            <button type="button" onClick={() => setExamAlert(null)} className="text-amber-800 font-semibold cursor-pointer">
+            <button type="button" onClick={() => setExamAlert(null)} className="text-amber-800 font-semibold shrink-0 cursor-pointer">
               Tutup
             </button>
           </div>
@@ -994,9 +995,9 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
       )}
 
       {/* Main 2-Zone Exam Stage */}
-      <main className="flex-1 max-w-6xl w-full mx-auto p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <main className="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
         {/* Left: Question Card */}
-        <div className="lg:col-span-8 bg-white border border-slate-200 rounded-xl p-7">
+        <div className="lg:col-span-8 bg-white border border-slate-200 rounded-xl p-4 sm:p-7">
           {currentQuestion ? (
             <>
               <div className="flex items-center justify-between gap-4 pb-4 border-b border-slate-100 text-xs text-slate-500">
@@ -1018,7 +1019,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                       key={opt.originalKey}
                       type="button"
                       onClick={() => handleSelectAnswer(currentQuestion.id, opt.originalKey)}
-                      className={`w-full text-left p-4 rounded-xl border transition-colors flex items-start gap-3.5 cursor-pointer ${
+                      className={`w-full text-left p-3 sm:p-4 rounded-xl border transition-colors flex items-start gap-3 sm:gap-3.5 cursor-pointer ${
                         selected
                           ? 'bg-blue-50 border-blue-600 text-slate-900'
                           : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-800'
@@ -1037,12 +1038,12 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                 })}
               </div>
 
-              <div className="mt-8 pt-5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+              <div className="mt-6 sm:mt-8 pt-4 sm:pt-5 border-t border-slate-100 grid grid-cols-2 sm:flex sm:items-center sm:justify-between gap-2.5 sm:gap-3">
                 <button
                   type="button"
                   disabled={currentIdx === 0}
                   onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
-                  className="px-4 py-2 text-xs font-semibold text-slate-700 border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                  className="order-1 min-h-[42px] sm:min-h-0 px-4 py-2 text-xs font-semibold text-slate-700 border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
                 >
                   Sebelumnya
                 </button>
@@ -1050,7 +1051,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                 <button
                   type="button"
                   onClick={() => toggleFlagQuestion(currentQuestion.id)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
+                  className={`order-3 col-span-2 sm:col-span-1 sm:order-2 min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
                     flaggedIds[currentQuestion.id]
                       ? 'bg-amber-50 border-amber-300 text-amber-800 hover:bg-amber-100'
                       : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
@@ -1064,7 +1065,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                   type="button"
                   disabled={currentIdx >= examData.questions.length - 1}
                   onClick={() => setCurrentIdx((i) => Math.min(examData.questions.length - 1, i + 1))}
-                  className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+                  className="order-2 sm:order-3 min-h-[42px] sm:min-h-0 px-4 py-2 text-xs font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
                 >
                   Soal Berikutnya
                 </button>
@@ -1079,7 +1080,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
         </div>
 
         {/* Right: Question Navigator & Submit */}
-        <div className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-6 space-y-5">
+        <div className="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-4 sm:p-6 space-y-5">
           <div>
             <h3 className="font-display text-sm font-bold text-slate-900">Navigasi Nomor Soal</h3>
             <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
@@ -1088,7 +1089,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
             </p>
           </div>
 
-          <div className="grid grid-cols-5 gap-2">
+          <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-5 gap-2">
             {examData.questions.map((q, idx) => {
               const isAnswered = Boolean(answers[String(q.id)]);
               const isFlagged = Boolean(flaggedIds[q.id]);
@@ -1098,7 +1099,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                   key={q.id}
                   type="button"
                   onClick={() => setCurrentIdx(idx)}
-                  className={`relative h-10 rounded-lg font-mono text-xs font-bold border transition-colors tabular-nums cursor-pointer ${
+                  className={`relative h-11 sm:h-10 rounded-lg font-mono text-xs font-bold border transition-colors tabular-nums cursor-pointer ${
                     isCurrent
                       ? 'bg-blue-700 text-white border-blue-700'
                       : isFlagged

@@ -439,7 +439,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Top Toolbar */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-4">
+      <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 flex flex-col gap-4">
         <div className="min-w-0">
           <h2 className="font-display text-lg font-bold text-slate-900">Paket Ujian & Kendali Token</h2>
           <p className="text-xs text-slate-500 mt-1">
@@ -549,7 +549,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
             const isBusy = busyId === pkg.id;
             const isProctorOnly = pkg.access_role === 'PROCTOR';
             return (
-              <div key={pkg.id} className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col justify-between gap-5">
+              <div key={pkg.id} className="bg-white border border-slate-200 rounded-xl p-4 sm:p-6 flex flex-col justify-between gap-4 sm:gap-5">
                 <div>
                   {/* Quiet text metadata header (Zero-Pill Discipline) */}
                   <div className="flex items-start justify-between gap-3 mb-2">
@@ -801,7 +801,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
             }
           }}
         >
-          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-xl p-6 max-h-[92vh] overflow-y-auto">
+          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-xl p-4 sm:p-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-display text-lg font-bold text-slate-900">Buat Paket Ujian Baru</h3>
               <button
@@ -1074,7 +1074,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
             if (e.target === e.currentTarget && !savingEdit && !isDirty) setEditingPackage(null);
           }}
         >
-          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-lg p-6 max-h-[92vh] overflow-y-auto">
+          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-lg p-4 sm:p-6 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-display text-lg font-bold text-slate-900">Edit Paket Ujian</h3>
               <button
@@ -1273,7 +1273,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
             if (e.target === e.currentTarget && !savingProctor) setProctorTargetPkg(null);
           }}
         >
-          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-5 shadow-xl">
+          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-4 sm:p-5 max-h-[90vh] overflow-y-auto shadow-xl">
             <div className="flex items-start justify-between gap-3 mb-3">
               <div>
                 <h3 className="font-display text-base font-bold text-slate-900">Tugaskan Guru Pengawas</h3>
@@ -1447,7 +1447,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
             }
           }}
         >
-          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-6 shadow-xl">
+          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-4 sm:p-6 max-h-[90vh] overflow-y-auto shadow-xl">
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-start gap-3">
                 <div className="w-9 h-9 rounded-lg bg-red-50 border border-red-200 flex items-center justify-center shrink-0">

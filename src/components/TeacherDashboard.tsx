@@ -211,7 +211,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
   ];
 
   return (
-    <div className="h-screen overflow-hidden bg-slate-50 flex">
+    <div className="h-dvh overflow-hidden bg-slate-50 flex">
       {/* Fixed Sidebar (260px on desktop) */}
       <aside className="w-64 bg-white border-r border-slate-200 hidden lg:flex flex-col justify-between shrink-0 overflow-x-hidden">
         <div className="min-w-0">
@@ -287,21 +287,22 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
+      <div className="flex-1 flex flex-col min-w-0 h-dvh overflow-hidden">
         {/* Top Bar Contract */}
-        <header className="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between gap-6 shrink-0">
+        <header className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between gap-3 sm:gap-6 shrink-0">
           <div className="flex items-center gap-2 text-sm min-w-0 min-h-[34px]">
             <span className="font-semibold text-slate-500 whitespace-nowrap shrink-0 hidden sm:inline">Dasbor Guru</span>
             <span className="text-slate-300 hidden sm:inline shrink-0" aria-hidden="true">/</span>
             <span className="font-display font-bold text-slate-900 truncate whitespace-nowrap">{TAB_LABELS[activeTab]}</span>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={openPasswordModal}
               className="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               title="Ubah Kata Sandi"
+              aria-label="Ubah Kata Sandi"
             >
               <KeyRound className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">Sandi</span>
@@ -311,6 +312,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
               onClick={onLogout}
               className="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               title="Keluar Akun"
+              aria-label="Keluar Akun"
             >
               <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">Keluar</span>
@@ -319,7 +321,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
               <button
                 type="button"
                 onClick={onOpenStudentPortal}
-                className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span className="hidden sm:inline">Portal Ujian Siswa (Exambro)</span>
@@ -329,9 +331,9 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
           </div>
         </header>
 
-        {/* Mobile/Tablet Tab Strip (no horizontal jump) */}
-        <div className="lg:hidden bg-white border-b border-slate-200 px-4 py-2 overflow-x-hidden shrink-0">
-          <div className="flex flex-wrap items-center gap-1.5">
+        {/* Mobile/Tablet Single-Row Scrollable Tab Strip */}
+        <div className="lg:hidden bg-white border-b border-slate-200 px-3 sm:px-4 py-2 shrink-0">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
             {navItems.map((item) => {
               const active = activeTab === item.id;
               return (
@@ -339,19 +341,24 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     active ? 'bg-blue-50 text-blue-800' : 'text-slate-600 hover:bg-slate-100'
                   }`}
                 >
                   {item.icon}
                   <span>{item.label}</span>
+                  {item.badge !== undefined && (
+                    <span className="font-mono text-[10px] font-bold text-red-700 tabular-nums">
+                      ({item.badge})
+                    </span>
+                  )}
                 </button>
               );
             })}
           </div>
         </div>
 
-        <main className="flex-1 overflow-y-auto overflow-x-hidden scrollbar-stable p-6">
+        <main className="flex-1 overflow-y-auto overflow-x-hidden scrollbar-stable p-4 sm:p-5 lg:p-6">
           <div className="max-w-7xl w-full mx-auto">
             {loading ? (
               <div className="bg-white border border-slate-200 rounded-xl p-10 space-y-4">

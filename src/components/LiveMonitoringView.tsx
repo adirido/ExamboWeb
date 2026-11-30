@@ -240,7 +240,7 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Control Header */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col gap-4">
+      <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 flex flex-col gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="font-display text-lg font-bold text-slate-900">Live Monitoring Pengawas</h2>
@@ -346,7 +346,7 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
 
       {/* Prominent Locked Violation Alert Banner */}
       {(lockedStudents.length > 0 || liveAlert) && (
-        <div className="bg-red-50 border border-red-300 rounded-xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="bg-red-50 border border-red-300 rounded-xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
             <AlertTriangle className="w-5 h-5 text-red-700 shrink-0 mt-0.5" aria-hidden="true" />
             <div>
@@ -389,46 +389,46 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
 
       {/* 4-column Interactive Summary Strip (click to filter) */}
       {data && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <button
             type="button"
             onClick={() => toggleStatusCard('NOT_STARTED')}
-            className={`text-left bg-white border rounded-xl p-4 transition-all cursor-pointer ${
+            className={`text-left bg-white border rounded-xl p-3.5 sm:p-4 transition-all cursor-pointer ${
               statusFilter === 'NOT_STARTED' ? 'border-slate-900 ring-2 ring-slate-900/10' : 'border-slate-200 hover:border-slate-300'
             }`}
           >
             <div className="text-xs text-slate-500">Belum Mulai</div>
-            <div className="font-mono text-2xl font-bold text-slate-800 mt-1 tabular-nums">{notStartedCount}</div>
+            <div className="font-mono text-xl sm:text-2xl font-bold text-slate-800 mt-1 tabular-nums">{notStartedCount}</div>
           </button>
           <button
             type="button"
             onClick={() => toggleStatusCard('IN_PROGRESS')}
-            className={`text-left bg-white border rounded-xl p-4 transition-all cursor-pointer ${
+            className={`text-left bg-white border rounded-xl p-3.5 sm:p-4 transition-all cursor-pointer ${
               statusFilter === 'IN_PROGRESS' ? 'border-blue-700 ring-2 ring-blue-700/15' : 'border-slate-200 hover:border-slate-300'
             }`}
           >
             <div className="text-xs text-slate-500">Sedang Mengerjakan</div>
-            <div className="font-mono text-2xl font-bold text-blue-700 mt-1 tabular-nums">{inProgressCount}</div>
+            <div className="font-mono text-xl sm:text-2xl font-bold text-blue-700 mt-1 tabular-nums">{inProgressCount}</div>
           </button>
           <button
             type="button"
             onClick={() => toggleStatusCard('LOCKED_VIOLATION')}
-            className={`text-left bg-white border rounded-xl p-4 transition-all cursor-pointer ${
+            className={`text-left bg-white border rounded-xl p-3.5 sm:p-4 transition-all cursor-pointer ${
               statusFilter === 'LOCKED_VIOLATION' ? 'border-red-700 ring-2 ring-red-700/15' : 'border-slate-200 hover:border-slate-300'
             }`}
           >
             <div className="text-xs text-slate-500">Terkunci Pelanggaran</div>
-            <div className="font-mono text-2xl font-bold text-red-700 mt-1 tabular-nums">{lockedStudents.length}</div>
+            <div className="font-mono text-xl sm:text-2xl font-bold text-red-700 mt-1 tabular-nums">{lockedStudents.length}</div>
           </button>
           <button
             type="button"
             onClick={() => toggleStatusCard('SUBMITTED')}
-            className={`text-left bg-white border rounded-xl p-4 transition-all cursor-pointer ${
+            className={`text-left bg-white border rounded-xl p-3.5 sm:p-4 transition-all cursor-pointer ${
               statusFilter === 'SUBMITTED' ? 'border-emerald-700 ring-2 ring-emerald-700/15' : 'border-slate-200 hover:border-slate-300'
             }`}
           >
             <div className="text-xs text-slate-500">Selesai / Dikumpulkan</div>
-            <div className="font-mono text-2xl font-bold text-emerald-700 mt-1 tabular-nums">{submittedCount}</div>
+            <div className="font-mono text-xl sm:text-2xl font-bold text-emerald-700 mt-1 tabular-nums">{submittedCount}</div>
           </button>
         </div>
       )}
@@ -436,7 +436,7 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
         {/* Student Live Status Table */}
         <div className="xl:col-span-8 bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="font-display text-sm font-bold text-slate-900">
                 Daftar Peserta Kelas {data?.package.className || ''}
@@ -446,15 +446,15 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
               </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
+              <div className="relative w-full sm:w-44">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Cari nama / NIS..."
-                  className="pl-8 pr-7 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 w-44"
+                  className="w-full pl-8 pr-7 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
                 {searchQuery && (
                   <button
@@ -471,7 +471,7 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
                 aria-label="Filter Status Peserta"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as 'ALL' | SessionStatus)}
-                className="px-2.5 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-700"
+                className="w-full sm:w-auto px-2.5 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-700"
               >
                 <option value="ALL">Semua Status</option>
                 <option value="LOCKED_VIOLATION">Terkunci Pelanggaran</option>
@@ -486,7 +486,7 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
                     setStatusFilter('ALL');
                     setSearchQuery('');
                   }}
-                  className="px-2.5 py-1.5 text-[11px] font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg cursor-pointer whitespace-nowrap"
+                  className="px-2.5 py-1.5 text-[11px] font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg cursor-pointer whitespace-nowrap self-start sm:self-auto"
                 >
                   Reset Filter
                 </button>
@@ -495,7 +495,7 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="w-full min-w-[780px] xl:min-w-0 text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500">
                   <th className="py-3 px-4">Siswa</th>
