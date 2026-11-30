@@ -18,6 +18,11 @@ import {
 } from 'lucide-react';
 import { teacherApi } from '../api';
 import { useToast } from './ToastProvider';
+import {
+  buildNonOverlayState,
+  isOverlayHistoryState,
+  useBackOverlay,
+} from '../hooks/useBackOverlay';
 import type {
   ClassItem,
   ExamPackage,
@@ -54,24 +59,63 @@ const TAB_LABELS: Record<DashboardTab, string> = {
 };
 
 const DASHBOARD_STATE_KEY = 'examflow_dashboard_state';
+const ALL_DASHBOARD_TABS: DashboardTab[] = [
+  'packages',
+  'monitoring',
+  'questions',
+  'students',
+  'recap',
+  'admin',
+  'exambro',
+];
+const TEACHER_DASHBOARD_TABS: DashboardTab[] = [
+  'packages',
+  'monitoring',
+  'questions',
+  'students',
+  'recap',
+];
+
+function getAllowedTabs(role: 'ADMIN' | 'TEACHER'): DashboardTab[] {
+  return role === 'ADMIN' ? ALL_DASHBOARD_TABS : TEACHER_DASHBOARD_TABS;
+}
+
+function parseDashboardTabFromHash(role: 'ADMIN' | 'TEACHER'): DashboardTab | null {
+  if (typeof window === 'undefined') return null;
+  const rawHash = window.location.hash || '';
+  const withoutHash = rawHash.startsWith('#') ? rawHash.slice(1) : rawHash;
+  const [rawPath] = withoutHash.split('?');
+  const normalized = rawPath.replace(/^\/+/, '').toLowerCase();
+  if (!normalized) return null;
+  if (normalized === 'dashboard') return 'packages';
+  if (normalized.startsWith('dashboard/')) {
+    const candidate = normalized.slice('dashboard/'.length).split('/')[0] as DashboardTab;
+    if (ALL_DASHBOARD_TABS.includes(candidate)) {
+      return getAllowedTabs(role).includes(candidate) ? candidate : 'packages';
+    }
+  }
+  return null;
+}
+
+function getDashboardHash(tab: DashboardTab): string {
+  return `#/dashboard/${tab}`;
+}
 
 function readStoredDashboardState(role: 'ADMIN' | 'TEACHER'): {
   tab: DashboardTab;
   packageId: number | null;
 } {
+  const hashTab = parseDashboardTabFromHash(role);
+  const allowedTabs = getAllowedTabs(role);
   try {
     const raw = window.sessionStorage.getItem(DASHBOARD_STATE_KEY);
-    if (!raw) return { tab: 'packages', packageId: null };
+    if (!raw) return { tab: hashTab ?? 'packages', packageId: null };
     const parsed = JSON.parse(raw) as { tab?: DashboardTab; packageId?: number | null };
-    const allowedTabs: DashboardTab[] =
-      role === 'ADMIN'
-        ? ['packages', 'monitoring', 'questions', 'students', 'recap', 'admin', 'exambro']
-        : ['packages', 'monitoring', 'questions', 'students', 'recap'];
-    const tab = parsed?.tab && allowedTabs.includes(parsed.tab) ? parsed.tab : 'packages';
+    const storedTab = parsed?.tab && allowedTabs.includes(parsed.tab) ? parsed.tab : 'packages';
     const packageId = typeof parsed?.packageId === 'number' ? parsed.packageId : null;
-    return { tab, packageId };
+    return { tab: hashTab ?? storedTab, packageId };
   } catch {
-    return { tab: 'packages', packageId: null };
+    return { tab: hashTab ?? 'packages', packageId: null };
   }
 }
 
@@ -115,6 +159,60 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
   }, [activeTab, selectedPackageId]);
 
   useEffect(() => {
+    const hashTab = parseDashboardTabFromHash(teacher.role);
+    const resolvedTab = hashTab ?? activeTab;
+    const targetHash = getDashboardHash(resolvedTab);
+    if (window.location.hash !== targetHash && !isOverlayHistoryState(window.history.state)) {
+      window.history.replaceState(
+        { ...buildNonOverlayState(window.history.state), __examflowTab: resolvedTab },
+        '',
+        targetHash
+      );
+    }
+    if (hashTab && hashTab !== activeTab) {
+      setActiveTab(hashTab);
+    }
+  }, [teacher.role]);
+
+  useEffect(() => {
+    function syncTabFromHash() {
+      const hashTab = parseDashboardTabFromHash(teacher.role);
+      if (hashTab) {
+        setActiveTab(hashTab);
+      }
+    }
+    window.addEventListener('hashchange', syncTabFromHash);
+    window.addEventListener('popstate', syncTabFromHash);
+    return () => {
+      window.removeEventListener('hashchange', syncTabFromHash);
+      window.removeEventListener('popstate', syncTabFromHash);
+    };
+  }, [teacher.role]);
+
+  function navigateToTab(nextTab: DashboardTab) {
+    const allowed = getAllowedTabs(teacher.role);
+    const safeTab = allowed.includes(nextTab) ? nextTab : 'packages';
+    const targetHash = getDashboardHash(safeTab);
+
+    if (safeTab !== activeTab || window.location.hash !== targetHash) {
+      if (isOverlayHistoryState(window.history.state)) {
+        window.history.replaceState(
+          { ...buildNonOverlayState(window.history.state), __examflowTab: safeTab },
+          '',
+          targetHash
+        );
+      } else {
+        window.history.pushState(
+          { ...buildNonOverlayState(window.history.state), __examflowTab: safeTab },
+          '',
+          targetHash
+        );
+      }
+    }
+    setActiveTab(safeTab);
+  }
+
+  useEffect(() => {
     if (!showPasswordModal) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !passwordSaving) setShowPasswordModal(false);
@@ -131,6 +229,9 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [mobileSidebarOpen]);
+
+  useBackOverlay(mobileSidebarOpen, () => setMobileSidebarOpen(false));
+  useBackOverlay(showPasswordModal, () => setShowPasswordModal(false), !passwordSaving);
 
   function openPasswordModal() {
     setCurrentPassword('');
@@ -267,7 +368,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => {
-                    setActiveTab(item.id);
+                    navigateToTab(item.id);
                     if (isMobile) setMobileSidebarOpen(false);
                   }}
                   className={`w-full flex items-center justify-between gap-2 px-3 ${
@@ -409,15 +510,15 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                   onRefresh={loadAll}
                   onOpenMonitoring={(pkgId) => {
                     setSelectedPackageId(pkgId);
-                    setActiveTab('monitoring');
+                    navigateToTab('monitoring');
                   }}
                   onOpenQuestions={(pkgId) => {
                     setSelectedPackageId(pkgId);
-                    setActiveTab('questions');
+                    navigateToTab('questions');
                   }}
                   onOpenRecap={(pkgId) => {
                     setSelectedPackageId(pkgId);
-                    setActiveTab('recap');
+                    navigateToTab('recap');
                   }}
                 />
               )}

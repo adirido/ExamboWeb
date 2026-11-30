@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { teacherApi } from '../api';
 import { useToast } from './ToastProvider';
+import { useBackOverlay } from '../hooks/useBackOverlay';
 import { handleUppercaseChange } from '../utils/inputHelpers';
 import type { ClassItem, ImportStudentsResult, StudentRecord } from '../types';
 
@@ -170,51 +171,61 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     loadStudents();
   }, [selectedClassId]);
 
+  const anyModalOpen =
+    showStudentModal ||
+    Boolean(pinTargetStudent) ||
+    Boolean(revealedPin) ||
+    Boolean(editTargetStudent) ||
+    Boolean(deleteTargetStudent) ||
+    showPrintModal ||
+    showBulkPinModal;
+  const modalBusy =
+    importing || saving || updatingPin || savingEdit || deletingStudentId !== null || bulkPinRunning;
+
+  function closeTopModal() {
+    if (modalBusy) return;
+    if (showStudentModal) {
+      setShowStudentModal(false);
+      return;
+    }
+    if (pinTargetStudent) {
+      setPinTargetStudent(null);
+      return;
+    }
+    if (revealedPin) {
+      setRevealedPin(null);
+      return;
+    }
+    if (editTargetStudent) {
+      setEditTargetStudent(null);
+      return;
+    }
+    if (deleteTargetStudent) {
+      setDeleteTargetStudent(null);
+      return;
+    }
+    if (showBulkPinModal) {
+      setShowBulkPinModal(false);
+      return;
+    }
+    if (showPrintModal) {
+      setShowPrintModal(false);
+    }
+  }
+
+  useBackOverlay(anyModalOpen, closeTopModal, !modalBusy);
+
   useEffect(() => {
-    const anyModalOpen =
-      showStudentModal ||
-      Boolean(pinTargetStudent) ||
-      Boolean(revealedPin) ||
-      Boolean(editTargetStudent) ||
-      Boolean(deleteTargetStudent) ||
-      showPrintModal ||
-      showBulkPinModal;
     if (!anyModalOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (importing || saving || updatingPin || savingEdit || deletingStudentId !== null || bulkPinRunning) return;
-        if (showStudentModal) {
-          setShowStudentModal(false);
-          return;
-        }
-        if (pinTargetStudent) {
-          setPinTargetStudent(null);
-          return;
-        }
-        if (revealedPin) {
-          setRevealedPin(null);
-          return;
-        }
-        if (editTargetStudent) {
-          setEditTargetStudent(null);
-          return;
-        }
-        if (deleteTargetStudent) {
-          setDeleteTargetStudent(null);
-          return;
-        }
-        if (showBulkPinModal) {
-          setShowBulkPinModal(false);
-          return;
-        }
-        if (showPrintModal) {
-          setShowPrintModal(false);
-        }
+        closeTopModal();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    anyModalOpen,
     showStudentModal,
     pinTargetStudent,
     revealedPin,
@@ -222,12 +233,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     deleteTargetStudent,
     showPrintModal,
     showBulkPinModal,
-    importing,
-    saving,
-    updatingPin,
-    savingEdit,
-    deletingStudentId,
-    bulkPinRunning,
+    modalBusy,
   ]);
 
   async function loadStudents() {

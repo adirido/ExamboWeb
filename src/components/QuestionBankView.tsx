@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { teacherApi } from '../api';
 import { useToast } from './ToastProvider';
+import { useBackOverlay } from '../hooks/useBackOverlay';
 import { handleUppercaseChange } from '../utils/inputHelpers';
 import type {
   ClassItem,
@@ -149,29 +150,46 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
     loadQuestions(activePkgId);
   }, [activePkgId]);
 
+  const anyModalOpen =
+    showNewPkgModal || showImportModal || showEditor || Boolean(deleteTargetQuestion);
+  const modalBusy = creatingPkg || importing || saving || deletingId !== null;
+
+  function closeTopModal() {
+    if (modalBusy) return;
+    if (showNewPkgModal) {
+      setShowNewPkgModal(false);
+      return;
+    }
+    if (showImportModal) {
+      setShowImportModal(false);
+      return;
+    }
+    if (showEditor) {
+      setShowEditor(false);
+      return;
+    }
+    setDeleteTargetQuestion(null);
+  }
+
+  useBackOverlay(anyModalOpen, closeTopModal, !modalBusy);
+
   useEffect(() => {
-    if (!showNewPkgModal && !showImportModal && !showEditor && !deleteTargetQuestion) return;
+    if (!anyModalOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (creatingPkg || importing || saving || deletingId !== null) return;
-        if (showNewPkgModal) {
-          setShowNewPkgModal(false);
-          return;
-        }
-        if (showImportModal) {
-          setShowImportModal(false);
-          return;
-        }
-        if (showEditor) {
-          setShowEditor(false);
-          return;
-        }
-        setDeleteTargetQuestion(null);
+        closeTopModal();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showNewPkgModal, showImportModal, showEditor, creatingPkg, importing, saving, deletingId, deleteTargetQuestion]);
+  }, [
+    anyModalOpen,
+    showNewPkgModal,
+    showImportModal,
+    showEditor,
+    deleteTargetQuestion,
+    modalBusy,
+  ]);
 
   async function loadQuestions(pkgId: number) {
     setLoading(true);

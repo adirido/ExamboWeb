@@ -89,7 +89,23 @@ export default function App() {
     if (window.location.search) {
       window.history.replaceState(null, '', window.location.pathname);
     }
-    window.location.hash = '';
+    if (teacherToken && teacherProfile) {
+      let targetTab = 'packages';
+      try {
+        const raw = window.sessionStorage.getItem('examflow_dashboard_state');
+        if (raw) {
+          const parsed = JSON.parse(raw) as { tab?: string };
+          if (typeof parsed?.tab === 'string' && parsed.tab.length > 0) {
+            targetTab = parsed.tab;
+          }
+        }
+      } catch {
+        // Ignore storage errors
+      }
+      window.location.hash = `#/dashboard/${targetTab}`;
+    } else {
+      window.location.hash = '';
+    }
     setRouteState(parseRouteFromLocation());
   }
 
@@ -106,8 +122,12 @@ export default function App() {
   function handleTeacherLogout() {
     try {
       window.sessionStorage.removeItem(TEACHER_SESSION_KEY);
+      window.sessionStorage.removeItem('examflow_dashboard_state');
     } catch {
       // Ignore storage access errors
+    }
+    if (window.location.hash.toLowerCase().startsWith('#/dashboard')) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
     }
     setTeacherToken(null);
     setTeacherProfile(null);

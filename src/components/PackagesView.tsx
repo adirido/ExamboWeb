@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { teacherApi } from '../api';
 import { useToast } from './ToastProvider';
+import { useBackOverlay } from '../hooks/useBackOverlay';
 import { handleUppercaseChange } from '../utils/inputHelpers';
 import type {
   ClassItem,
@@ -139,55 +140,59 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
     ? classes
     : classes.filter((c) => assignments.some((a) => a.subject_id === editSubjectId && a.class_id === c.id));
 
-  useEffect(() => {
-    if (
-      !showCreateModal &&
-      !editingPackage &&
-      !proctorTargetPkg &&
-      !qrModalData &&
-      !deleteTargetPkg &&
-      confirmRotateId === null
-    )
+  const anyModalOpen =
+    showCreateModal ||
+    Boolean(editingPackage) ||
+    Boolean(proctorTargetPkg) ||
+    Boolean(qrModalData) ||
+    Boolean(deleteTargetPkg) ||
+    confirmRotateId !== null;
+  const modalBusy = creating || savingEdit || savingProctor || busyId !== null;
+
+  function closeTopModal() {
+    if (modalBusy) return;
+    if (showCreateModal) {
+      setShowCreateModal(false);
       return;
+    }
+    if (editingPackage) {
+      setEditingPackage(null);
+      return;
+    }
+    if (proctorTargetPkg) {
+      setProctorTargetPkg(null);
+      return;
+    }
+    if (deleteTargetPkg) {
+      setDeleteTargetPkg(null);
+      return;
+    }
+    if (qrModalData) {
+      setQrModalData(null);
+      return;
+    }
+    setConfirmRotateId(null);
+  }
+
+  useBackOverlay(anyModalOpen, closeTopModal, !modalBusy);
+
+  useEffect(() => {
+    if (!anyModalOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (creating || savingEdit || savingProctor || busyId !== null) return;
-        if (showCreateModal) {
-          setShowCreateModal(false);
-          return;
-        }
-        if (editingPackage) {
-          setEditingPackage(null);
-          return;
-        }
-        if (proctorTargetPkg) {
-          setProctorTargetPkg(null);
-          return;
-        }
-        if (deleteTargetPkg) {
-          setDeleteTargetPkg(null);
-          return;
-        }
-        if (qrModalData) {
-          setQrModalData(null);
-          return;
-        }
-        setConfirmRotateId(null);
+        closeTopModal();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    anyModalOpen,
     showCreateModal,
     editingPackage,
     proctorTargetPkg,
     deleteTargetPkg,
     qrModalData,
-    creating,
-    savingEdit,
-    savingProctor,
-    busyId,
-    confirmRotateId,
+    modalBusy,
   ]);
 
   function getEffectiveActive(pkg: ExamPackage): number {

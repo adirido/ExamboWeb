@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { teacherApi } from '../api';
 import { useToast } from './ToastProvider';
+import { useBackOverlay } from '../hooks/useBackOverlay';
 import { handleUppercaseChange } from '../utils/inputHelpers';
 import type {
   ClassItem,
@@ -181,66 +182,75 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
     loadClasses();
   }, [token]);
 
+  const anyModalOpen =
+    showTeacherModal ||
+    Boolean(revealedCredential) ||
+    Boolean(assignTarget) ||
+    showImportModal ||
+    showSubjectModal ||
+    showClassModal ||
+    Boolean(deleteTargetTeacher) ||
+    Boolean(deleteTargetSubject) ||
+    Boolean(deleteTargetClass);
+  const modalBusy =
+    savingTeacher ||
+    savingAssign ||
+    importing ||
+    savingSubject ||
+    savingClass ||
+    busyTeacherId !== null ||
+    busySubjectId !== null ||
+    busyClassId !== null;
+
+  function closeTopModal() {
+    if (modalBusy) return;
+    if (showTeacherModal) {
+      setShowTeacherModal(false);
+      return;
+    }
+    if (revealedCredential) {
+      setRevealedCredential(null);
+      return;
+    }
+    if (assignTarget) {
+      setAssignTarget(null);
+      return;
+    }
+    if (showImportModal) {
+      setShowImportModal(false);
+      return;
+    }
+    if (showSubjectModal) {
+      setShowSubjectModal(false);
+      return;
+    }
+    if (showClassModal) {
+      setShowClassModal(false);
+      return;
+    }
+    if (deleteTargetTeacher) {
+      setDeleteTargetTeacher(null);
+      return;
+    }
+    if (deleteTargetSubject) {
+      setDeleteTargetSubject(null);
+      return;
+    }
+    if (deleteTargetClass) {
+      setDeleteTargetClass(null);
+    }
+  }
+
+  useBackOverlay(anyModalOpen, closeTopModal, !modalBusy);
+
   useEffect(() => {
-    const anyModalOpen =
-      showTeacherModal ||
-      Boolean(revealedCredential) ||
-      Boolean(assignTarget) ||
-      showImportModal ||
-      showSubjectModal ||
-      showClassModal ||
-      Boolean(deleteTargetTeacher) ||
-      Boolean(deleteTargetSubject) ||
-      Boolean(deleteTargetClass);
     const anyInlineConfirm = confirmRemoveAssignId !== null;
     if (!anyModalOpen && !anyInlineConfirm) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (
-          savingTeacher ||
-          savingAssign ||
-          importing ||
-          savingSubject ||
-          savingClass ||
-          busyTeacherId !== null ||
-          busySubjectId !== null ||
-          busyClassId !== null
-        )
-          return;
-        if (showTeacherModal) {
-          setShowTeacherModal(false);
-          return;
-        }
-        if (revealedCredential) {
-          setRevealedCredential(null);
-          return;
-        }
-        if (assignTarget) {
-          setAssignTarget(null);
-          return;
-        }
-        if (showImportModal) {
-          setShowImportModal(false);
-          return;
-        }
-        if (showSubjectModal) {
-          setShowSubjectModal(false);
-          return;
-        }
-        if (showClassModal) {
-          setShowClassModal(false);
-          return;
-        }
-        if (deleteTargetTeacher) {
-          setDeleteTargetTeacher(null);
-          return;
-        }
-        if (deleteTargetSubject) {
-          setDeleteTargetSubject(null);
-          return;
-        }
-        if (deleteTargetClass) {
-          setDeleteTargetClass(null);
+        if (modalBusy) return;
+        if (anyModalOpen) {
+          closeTopModal();
           return;
         }
         setConfirmRemoveAssignId(null);
@@ -249,6 +259,7 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    anyModalOpen,
     showTeacherModal,
     revealedCredential,
     assignTarget,
@@ -258,14 +269,7 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
     deleteTargetTeacher,
     deleteTargetSubject,
     deleteTargetClass,
-    savingTeacher,
-    savingAssign,
-    importing,
-    savingSubject,
-    savingClass,
-    busyTeacherId,
-    busySubjectId,
-    busyClassId,
+    modalBusy,
     confirmRemoveAssignId,
   ]);
 

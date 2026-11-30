@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { teacherApi } from '../api';
 import { useToast } from './ToastProvider';
+import { useBackOverlay } from '../hooks/useBackOverlay';
 import {
   SCHOOL_NAME,
   downloadRecapReportPdf,
@@ -101,6 +102,11 @@ export const GradeRecapView: React.FC<GradeRecapViewProps> = ({
       // ignore storage errors
     }
   }, [kkm]);
+
+  useBackOverlay(reviewLoading || Boolean(reviewData), () => {
+    setReviewLoading(false);
+    setReviewData(null);
+  });
 
   useEffect(() => {
     if (!reviewLoading && !reviewData) return;

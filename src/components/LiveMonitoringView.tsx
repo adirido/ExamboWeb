@@ -18,6 +18,7 @@ import { teacherApi } from '../api';
 import { isSupabaseMode } from '../lib/supabase';
 import { subscribeTeacherMonitoring } from '../realtimeClient';
 import { useToast } from './ToastProvider';
+import { useBackOverlay } from '../hooks/useBackOverlay';
 import type { ExamPackage, MonitoringPayload, MonitoringStudentRow, SessionStatus } from '../types';
 
 interface LiveMonitoringViewProps {
@@ -139,6 +140,15 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
       (connected) => setWsConnected(connected)
     );
   }, [activePkgId]);
+
+  useBackOverlay(
+    Boolean(pendingAction || confirmRotateToken),
+    () => {
+      setPendingAction(null);
+      setConfirmRotateToken(false);
+    },
+    busySessionId === null && !rotatingToken
+  );
 
   useEffect(() => {
     if (!pendingAction && !confirmRotateToken) return;
