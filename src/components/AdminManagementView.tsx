@@ -766,8 +766,8 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
           </div>
 
           {/* Toolbar */}
-          <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap xl:flex-nowrap items-center justify-between gap-2">
-            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 flex-1 min-w-0">
+          <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap xl:flex-nowrap items-center justify-between gap-2.5 xl:gap-2">
+            <div className="w-full xl:w-auto xl:flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-2">
               <div className="relative w-full sm:flex-1 sm:min-w-[160px] sm:max-w-[260px]">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
                 <input
@@ -800,22 +800,22 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
               </select>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-1.5 w-full xl:w-auto xl:shrink-0">
               <button
                 type="button"
                 onClick={openImportModal}
-                className="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-0 px-2.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition-colors text-center leading-tight sm:whitespace-nowrap cursor-pointer"
               >
-                <Upload className="w-3.5 h-3.5 text-blue-700" aria-hidden="true" />
-                Import CSV Guru
+                <Upload className="w-3.5 h-3.5 text-blue-700 shrink-0" aria-hidden="true" />
+                <span>Import CSV Guru</span>
               </button>
               <button
                 type="button"
                 onClick={openCreateTeacherModal}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-0 px-3 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors text-center leading-tight sm:whitespace-nowrap cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                Tambah Guru
+                <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Tambah Guru</span>
               </button>
             </div>
           </div>
@@ -1029,9 +1029,9 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
             <button
               type="button"
               onClick={openCreateSubjectModal}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-auto"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-0 px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Plus className="w-4 h-4" aria-hidden="true" />
+              <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
               Tambah Mata Pelajaran
             </button>
           </div>
@@ -1130,9 +1130,9 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
             <button
               type="button"
               onClick={openCreateClassModal}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-auto"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-0 px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Plus className="w-4 h-4" aria-hidden="true" />
+              <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
               Tambah Kelas
             </button>
           </div>

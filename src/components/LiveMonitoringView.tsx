@@ -272,8 +272,8 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
           )}
         </div>
 
-        <div className="flex flex-wrap xl:flex-nowrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 flex-1 min-w-0">
+        <div className="flex flex-wrap xl:flex-nowrap items-center justify-between gap-2.5 xl:gap-2 pt-3 border-t border-slate-100">
+          <div className="w-full xl:w-auto xl:flex-1 min-w-0 flex items-center gap-2">
             <select
               aria-label="Pilih Paket Ujian Dipantau"
               value={activePkgId || ''}
@@ -288,22 +288,22 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
             </select>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-1.5 w-full xl:w-auto max-w-full min-w-0 xl:shrink-0">
             <button
               type="button"
               disabled={!activePkgId || refreshing}
               onClick={handleManualRefresh}
-              className="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-0 px-2.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg whitespace-nowrap cursor-pointer"
               title={lastSyncedAt ? `Terakhir diperbarui pukul ${formatTime(lastSyncedAt)}` : 'Segarkan data monitoring'}
             >
               <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-blue-700' : 'text-slate-600'}`} />
-              <span className="hidden sm:inline font-mono tabular-nums">
+              <span className="font-mono tabular-nums">
                 {lastSyncedAt ? formatTime(lastSyncedAt) : 'Segarkan'}
               </span>
             </button>
 
             {data && (
-              <div className="flex items-center gap-2 px-3 py-1.5 bg-slate-100 rounded-lg text-xs whitespace-nowrap shrink-0">
+              <div className="flex flex-wrap items-center gap-2 max-w-full min-w-0 px-3 py-1.5 min-h-[38px] sm:min-h-0 bg-slate-100 rounded-lg text-xs">
                 <span className="text-slate-500">Token:</span>
                 <span className="font-mono font-bold text-slate-900">{data.package.currentToken}</span>
                 {!isProctorOnly && (
@@ -360,7 +360,7 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
             </div>
           </div>
           {lockedStudents.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 w-full md:w-auto md:max-w-[55%] min-w-0">
               {lockedStudents.slice(0, 3).map((locked) => (
                 <button
                   key={locked.studentId}

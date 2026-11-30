@@ -610,9 +610,9 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap xl:flex-nowrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 flex-1 min-w-0">
-            <div className="relative w-full sm:flex-1 sm:min-w-[140px] sm:max-w-[188px]">
+        <div className="flex flex-wrap xl:flex-nowrap items-center justify-between gap-2.5 xl:gap-2 pt-3 border-t border-slate-100">
+          <div className="w-full xl:w-auto xl:flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-2">
+            <div className="relative w-full sm:flex-1 sm:min-w-[140px] sm:max-w-[220px] xl:max-w-[188px]">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
               <input
                 type="text"
@@ -637,7 +637,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               aria-label="Filter Kelas Siswa"
               value={selectedClassId}
               onChange={(e) => setSelectedClassId(e.target.value)}
-              className="w-full sm:w-32 shrink-0 px-2.5 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-700 truncate"
+              className="w-full sm:w-36 xl:w-32 shrink-0 px-2.5 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-700 truncate"
             >
               <option value="ALL">{isAdmin ? 'Semua Kelas' : 'Semua Kelas Saya'}</option>
               {classes.map((c) => (
@@ -648,26 +648,26 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             </select>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-1.5 w-full xl:w-auto xl:shrink-0">
             <button
               type="button"
               onClick={() => setShowPins((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-0 px-2.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 text-center leading-tight sm:whitespace-nowrap cursor-pointer"
               title={showPins ? 'Tutup PIN di layar' : 'Lihat PIN di layar'}
             >
-              {showPins ? <EyeOff className="w-3.5 h-3.5 text-slate-600" /> : <Eye className="w-3.5 h-3.5 text-blue-700" />}
-              {showPins ? 'Tutup PIN' : 'Lihat PIN'}
+              {showPins ? <EyeOff className="w-3.5 h-3.5 text-slate-600 shrink-0" /> : <Eye className="w-3.5 h-3.5 text-blue-700 shrink-0" />}
+              <span>{showPins ? 'Tutup PIN' : 'Lihat PIN'}</span>
             </button>
 
             <button
               type="button"
               disabled={filteredStudents.length === 0}
               onClick={() => setShowPrintModal(true)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-0 px-2.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 text-center leading-tight sm:whitespace-nowrap cursor-pointer"
               title="Cetak Kartu Peserta Ujian sesuai filter saat ini"
             >
-              <Printer className="w-3.5 h-3.5 text-slate-700" aria-hidden="true" />
-              Cetak Kartu
+              <Printer className="w-3.5 h-3.5 text-slate-700 shrink-0" aria-hidden="true" />
+              <span>Cetak Kartu</span>
             </button>
 
             {isAdmin && (
@@ -676,10 +676,10 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 disabled={students.length === 0 || bulkPinRunning}
                 onClick={openBulkPinModal}
                 title={`Generate PIN Semester baru secara massal untuk ${bulkTargetLabel}`}
-                className="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-0 px-2 sm:px-2.5 py-2 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100 disabled:opacity-50 text-center leading-tight sm:whitespace-nowrap cursor-pointer"
               >
-                <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
-                Generate PIN Massal
+                <KeyRound className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Generate PIN Massal</span>
               </button>
             )}
 
@@ -688,7 +688,9 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               disabled={!hasAssignedClasses}
               onClick={() => openStudentModal('single')}
               title={!hasAssignedClasses ? 'Hubungi Admin Sekolah untuk menetapkan kelas mengajar Anda' : 'Tambah satu siswa atau impor massal'}
-              className="inline-flex items-center px-3 py-2 text-xs font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+              className={`${
+                !isAdmin ? 'col-span-2 sm:col-span-1' : ''
+              } inline-flex items-center justify-center min-h-[40px] sm:min-h-0 px-2.5 sm:px-3 py-2 text-xs font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-50 text-center leading-tight sm:whitespace-nowrap cursor-pointer`}
             >
               Tambah/Import Siswa
             </button>

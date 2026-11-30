@@ -296,8 +296,8 @@ export const GradeRecapView: React.FC<GradeRecapViewProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap xl:flex-nowrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 flex-1 min-w-0">
+        <div className="flex flex-wrap xl:flex-nowrap items-center justify-between gap-2.5 xl:gap-2 pt-3 border-t border-slate-100">
+          <div className="w-full xl:w-auto xl:flex-1 min-w-0 flex items-center gap-2">
             <select
               aria-label="Pilih Paket Ujian Rekap"
               value={activePkgId || ''}
@@ -313,37 +313,37 @@ export const GradeRecapView: React.FC<GradeRecapViewProps> = ({
           </div>
 
           {!isProctorOnly && (
-            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-1.5 w-full xl:w-auto xl:shrink-0">
               <button
                 type="button"
                 disabled={!activePkgId || records.length === 0 || subTab !== 'scores'}
                 onClick={handleDownloadRecapPdf}
-                className="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-semibold text-slate-800 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-0 px-2.5 py-2 text-xs font-semibold text-slate-800 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 text-center leading-tight sm:whitespace-nowrap cursor-pointer"
                 title="Unduh file PDF rekap nilai ukuran kertas A4"
               >
-                <FileDown className="w-3.5 h-3.5 text-blue-700" aria-hidden="true" />
-                Unduh PDF (A4)
+                <FileDown className="w-3.5 h-3.5 text-blue-700 shrink-0" aria-hidden="true" />
+                <span>Unduh PDF (A4)</span>
               </button>
 
               <button
                 type="button"
                 disabled={!activePkgId || records.length === 0 || subTab !== 'scores'}
                 onClick={handlePrintRecap}
-                className="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-0 px-2.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 text-center leading-tight sm:whitespace-nowrap cursor-pointer"
                 title="Cetak daftar nilai ukuran A4"
               >
-                <Printer className="w-3.5 h-3.5" aria-hidden="true" />
-                Cetak A4
+                <Printer className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Cetak A4</span>
               </button>
 
               <button
                 type="button"
                 disabled={!activePkgId || downloading}
                 onClick={handleExportCsv}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-0 px-3 py-2 text-xs font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-50 text-center leading-tight sm:whitespace-nowrap cursor-pointer"
               >
-                <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                {downloading ? 'Mengunduh...' : 'Unduh CSV'}
+                <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{downloading ? 'Mengunduh...' : 'Unduh CSV'}</span>
               </button>
             </div>
           )}

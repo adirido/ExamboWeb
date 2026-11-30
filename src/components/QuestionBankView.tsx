@@ -423,8 +423,8 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap xl:flex-nowrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 flex-1 min-w-0">
+        <div className="flex flex-wrap xl:flex-nowrap items-center justify-between gap-2.5 xl:gap-2 pt-3 border-t border-slate-100">
+          <div className="w-full xl:w-auto xl:flex-1 min-w-0 flex items-center gap-2">
             <select
               aria-label="Pilih Paket Ujian"
               value={activePkgId || ''}
@@ -443,36 +443,36 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
             </select>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-1.5 w-full xl:w-auto xl:shrink-0">
             <button
               type="button"
               disabled={!canCreatePackage}
               onClick={openNewPackageModal}
               title={!canCreatePackage ? 'Hubungi Admin Sekolah untuk menetapkan penugasan mengajar Anda' : undefined}
-              className="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-semibold text-slate-800 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-0 px-2.5 py-2 text-xs font-semibold text-slate-800 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 text-center leading-tight sm:whitespace-nowrap cursor-pointer"
             >
-              <FolderPlus className="w-3.5 h-3.5 text-blue-700" aria-hidden="true" />
-              + Paket Baru
+              <FolderPlus className="w-3.5 h-3.5 text-blue-700 shrink-0" aria-hidden="true" />
+              <span>+ Paket Baru</span>
             </button>
 
             <button
               type="button"
               disabled={!activePkgId}
               onClick={openImportModal}
-              className="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-semibold text-slate-800 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-0 px-2.5 py-2 text-xs font-semibold text-slate-800 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 disabled:opacity-50 text-center leading-tight sm:whitespace-nowrap cursor-pointer"
             >
-              <Upload className="w-3.5 h-3.5 text-blue-700" aria-hidden="true" />
-              Import Soal
+              <Upload className="w-3.5 h-3.5 text-blue-700 shrink-0" aria-hidden="true" />
+              <span>Import Soal</span>
             </button>
 
             <button
               type="button"
               disabled={!activePkgId}
               onClick={openNewModal}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+              className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-0 px-3 py-2 text-xs font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-50 text-center leading-tight sm:whitespace-nowrap cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-              + Tambah Soal
+              <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>+ Tambah Soal</span>
             </button>
           </div>
         </div>
