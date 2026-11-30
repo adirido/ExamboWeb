@@ -143,7 +143,26 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
 
   // Print participant cards modal state
   const [showPrintModal, setShowPrintModal] = useState(false);
-  const [printCardHeader, setPrintCardHeader] = useState('Kartu Peserta Ujian Semester');
+  const [printCardHeader, setPrintCardHeader] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem('examflow_print_card_header');
+      return saved || 'Kartu Peserta Ujian Semester';
+    } catch {
+      return 'Kartu Peserta Ujian Semester';
+    }
+  });
+
+  useEffect(() => {
+    try {
+      if (printCardHeader.trim()) {
+        window.localStorage.setItem('examflow_print_card_header', printCardHeader);
+      } else {
+        window.localStorage.removeItem('examflow_print_card_header');
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [printCardHeader]);
 
   // Admin Bulk PIN Generation modal state
   const [showBulkPinModal, setShowBulkPinModal] = useState(false);
@@ -1911,28 +1930,47 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               </button>
             </div>
 
-            <div className="px-4 sm:px-6 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
-              <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0 sm:min-w-[240px]">
-                <input
-                  type="text"
-                  value={printCardHeader}
-                  onChange={(e) => setPrintCardHeader(e.target.value)}
-                  placeholder="Judul kartu peserta..."
-                  className="px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg w-full sm:w-64 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                />
-                <select
-                  aria-label="Filter Kelas Kartu Peserta"
-                  value={selectedClassId}
-                  onChange={(e) => setSelectedClassId(e.target.value)}
-                  className="w-full sm:w-48 px-3 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                >
-                  <option value="ALL">{isAdmin ? 'Semua Kelas' : 'Semua Kelas Saya'}</option>
-                  {classes.map((c) => (
-                    <option key={c.id} value={String(c.id)}>
-                      Kelas {c.name}
-                    </option>
-                  ))}
-                </select>
+            <div className="px-4 sm:px-6 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-end justify-between gap-3 shrink-0">
+              <div className="flex flex-wrap items-end gap-3 flex-1 min-w-0 sm:min-w-[260px]">
+                <div className="flex flex-col gap-1 w-full sm:w-64">
+                  <label
+                    htmlFor="print-card-header-input"
+                    className="text-[11px] font-semibold text-slate-600"
+                  >
+                    Judul Kartu
+                  </label>
+                  <input
+                    id="print-card-header-input"
+                    type="text"
+                    spellCheck={false}
+                    value={printCardHeader}
+                    onChange={(e) => setPrintCardHeader(e.target.value)}
+                    placeholder="Contoh: Kartu Peserta ASAS Ganjil"
+                    className="px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  />
+                </div>
+                <div className="flex flex-col gap-1 w-full sm:w-48">
+                  <label
+                    htmlFor="print-card-class-filter"
+                    className="text-[11px] font-semibold text-slate-600"
+                  >
+                    Filter Kelas
+                  </label>
+                  <select
+                    id="print-card-class-filter"
+                    aria-label="Filter Kelas Kartu Peserta"
+                    value={selectedClassId}
+                    onChange={(e) => setSelectedClassId(e.target.value)}
+                    className="w-full px-3 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  >
+                    <option value="ALL">{isAdmin ? 'Semua Kelas' : 'Semua Kelas Saya'}</option>
+                    {classes.map((c) => (
+                      <option key={c.id} value={String(c.id)}>
+                        Kelas {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               <button
