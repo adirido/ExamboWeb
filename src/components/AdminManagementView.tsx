@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { teacherApi } from '../api';
 import { useToast } from './ToastProvider';
+import { handleUppercaseChange } from '../utils/inputHelpers';
 import type {
   ClassItem,
   ImportTeachersResult,
@@ -69,6 +70,7 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
   const [busyTeacherId, setBusyTeacherId] = useState<number | null>(null);
   const [confirmRemoveAssignId, setConfirmRemoveAssignId] = useState<number | null>(null);
   const [busyAssignId, setBusyAssignId] = useState<number | null>(null);
+  const [revealedPasswordIds, setRevealedPasswordIds] = useState<Record<number, boolean>>({});
 
   // Add / Edit Teacher Modal
   const [showTeacherModal, setShowTeacherModal] = useState(false);
@@ -350,6 +352,13 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
     } finally {
       setBusyTeacherId(null);
     }
+  }
+
+  function toggleRevealTeacherPassword(teacherId: number) {
+    setRevealedPasswordIds((prev) => ({
+      ...prev,
+      [teacherId]: !prev[teacherId],
+    }));
   }
 
   // --- Assignment Handlers ---
@@ -831,6 +840,7 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
                     <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
                       <th className="py-3 px-4">Nama &amp; NIP / ID</th>
                       <th className="py-3 px-4">Peran</th>
+                      <th className="py-3 px-4">Kata Sandi</th>
                       <th className="py-3 px-4">Penugasan Mapel &amp; Kelas</th>
                       <th className="py-3 px-4 text-right">Paket Ujian</th>
                       <th className="py-3 px-4 text-right">Aksi</th>
@@ -841,6 +851,7 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
                       const isSelf = t.id === currentTeacherId;
                       const isBusy = busyTeacherId === t.id;
                       const assignments = t.assignments || [];
+                      const isPasswordVisible = Boolean(revealedPasswordIds[t.id]);
                       return (
                         <tr key={t.id} className="hover:bg-slate-50/70 align-top">
                           <td className="py-3.5 px-4">
@@ -863,6 +874,46 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
                             >
                               {t.role === 'ADMIN' ? 'Admin Sekolah' : 'Guru Mapel'}
                             </span>
+                          </td>
+
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            {t.role === 'ADMIN' ? (
+                              <span className="text-[11px] font-medium text-slate-400">Dilindungi</span>
+                            ) : t.plain_password ? (
+                              <div className="inline-flex items-center gap-1.5">
+                                <span
+                                  className={`font-mono tracking-wider ${
+                                    isPasswordVisible ? 'font-bold text-blue-700' : 'text-slate-500'
+                                  }`}
+                                >
+                                  {isPasswordVisible ? t.plain_password : '••••••'}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => toggleRevealTeacherPassword(t.id)}
+                                  className="p-1 text-slate-400 hover:text-blue-700 hover:bg-blue-50 rounded transition-colors cursor-pointer"
+                                  title={isPasswordVisible ? 'Tutup kata sandi' : 'Lihat kata sandi'}
+                                  aria-label={
+                                    isPasswordVisible
+                                      ? `Tutup kata sandi ${t.name}`
+                                      : `Lihat kata sandi ${t.name}`
+                                  }
+                                >
+                                  {isPasswordVisible ? (
+                                    <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
+                                  ) : (
+                                    <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                                  )}
+                                </button>
+                              </div>
+                            ) : (
+                              <span
+                                className="text-[11px] text-slate-400"
+                                title="Perbarui kata sandi 1x lewat Edit atau saat guru login agar tersimpan"
+                              >
+                                Belum terekam
+                              </span>
+                            )}
                           </td>
 
                           <td className="py-3.5 px-4">
@@ -1213,9 +1264,10 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
                 <input
                   type="text"
                   required
+                  autoCapitalize="characters"
                   value={formName}
-                  onChange={(e) => setFormName(e.target.value)}
-                  placeholder="Contoh: Siti Aminah, S.Pd."
+                  onChange={(e) => handleUppercaseChange(e, setFormName)}
+                  placeholder="Contoh: SITI AMINAH, S.PD."
                   className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
               </div>
@@ -1855,9 +1907,10 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
                 <input
                   type="text"
                   required
+                  autoCapitalize="characters"
                   value={subjName}
-                  onChange={(e) => setSubjName(e.target.value)}
-                  placeholder="Contoh: Bahasa Inggris"
+                  onChange={(e) => handleUppercaseChange(e, setSubjName)}
+                  placeholder="Contoh: BAHASA INGGRIS"
                   className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
               </div>

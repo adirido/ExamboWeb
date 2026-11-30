@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { teacherApi } from '../api';
 import { useToast } from './ToastProvider';
+import { handleUppercaseChange } from '../utils/inputHelpers';
 import type { ClassItem, ImportStudentsResult, StudentRecord } from '../types';
 
 interface StudentsViewProps {
@@ -951,9 +952,10 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                     <input
                       type="text"
                       required
+                      autoCapitalize="characters"
                       value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="Contoh: Raka Pratama"
+                      onChange={(e) => handleUppercaseChange(e, setName)}
+                      placeholder="Contoh: RAKA PRATAMA"
                       className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg"
                     />
                   </div>
@@ -1513,8 +1515,9 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 <input
                   type="text"
                   required
+                  autoCapitalize="characters"
                   value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
+                  onChange={(e) => handleUppercaseChange(e, setEditName)}
                   className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
               </div>

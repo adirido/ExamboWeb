@@ -31,6 +31,7 @@ export interface TeacherAccountRecord {
   role: 'TEACHER' | 'ADMIN';
   created_at: string;
   package_count?: number;
+  plain_password?: string | null;
   assignments?: TeacherAssignment[];
 }
 

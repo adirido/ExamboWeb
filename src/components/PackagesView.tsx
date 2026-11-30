@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { teacherApi } from '../api';
 import { useToast } from './ToastProvider';
+import { handleUppercaseChange } from '../utils/inputHelpers';
 import type {
   ClassItem,
   ExamPackage,
@@ -819,9 +820,10 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                 <input
                   type="text"
                   required
+                  autoCapitalize="characters"
                   value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Contoh: UAS Matematika Semester Ganjil"
+                  onChange={(e) => handleUppercaseChange(e, setTitle)}
+                  placeholder="Contoh: UAS MATEMATIKA SEMESTER GANJIL"
                   className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
               </div>
@@ -1091,8 +1093,9 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                 <input
                   type="text"
                   required
+                  autoCapitalize="characters"
                   value={editTitle}
-                  onChange={(e) => setEditTitle(e.target.value)}
+                  onChange={(e) => handleUppercaseChange(e, setEditTitle)}
                   className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
               </div>

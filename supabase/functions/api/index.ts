@@ -152,6 +152,7 @@ function getAdminClient(): SupabaseClient {
 
 let cachedMasterSecretHex: string | null = null;
 let cachedPinKeyMaterial: string | null = null;
+let cachedTeacherKeyMaterial: string | null = null;
 
 async function getSystemMetaSeed(supabase: SupabaseClient, metaKey: string): Promise<string> {
   const { data: existing } = await supabase
@@ -196,6 +197,15 @@ async function getPinKeyMaterial(supabase: SupabaseClient): Promise<string> {
   const seed = await getSystemMetaSeed(supabase, 'pin_cipher_seed');
   cachedPinKeyMaterial = `pin:${seed}`;
   return cachedPinKeyMaterial;
+}
+
+async function getTeacherKeyMaterial(supabase: SupabaseClient): Promise<string> {
+  const envSecret = Deno.env.get('EXAMFLOW_QR_SECRET')?.trim();
+  if (envSecret) return `teacher:${envSecret}`;
+  if (cachedTeacherKeyMaterial) return cachedTeacherKeyMaterial;
+  const seed = await getSystemMetaSeed(supabase, 'teacher_cipher_seed');
+  cachedTeacherKeyMaterial = `teacher:${seed}`;
+  return cachedTeacherKeyMaterial;
 }
 
 function hashSecret(plain: string): string {
@@ -743,11 +753,23 @@ Deno.serve(async (req: Request) => {
         return jsonResponse(req, { error: 'NIP / ID Login dan kata sandi wajib diisi.' }, 400);
       }
 
-      const { data: teacher, error: teacherErr } = await supabase
+      let hasEncryptedCol = true;
+      let { data: teacher, error: teacherErr } = await supabase
         .from('teachers')
-        .select('id, name, nip, password_hash, role')
+        .select('id, name, nip, password_hash, password_encrypted, role')
         .eq('nip', cleanNip)
         .maybeSingle();
+
+      if (teacherErr?.message?.includes('password_encrypted')) {
+        hasEncryptedCol = false;
+        const fallbackRes = await supabase
+          .from('teachers')
+          .select('id, name, nip, password_hash, role')
+          .eq('nip', cleanNip)
+          .maybeSingle();
+        teacher = fallbackRes.data ? { ...fallbackRes.data, password_encrypted: '' } : null;
+        teacherErr = fallbackRes.error;
+      }
 
       if (teacherErr) {
         return jsonResponse(
@@ -759,6 +781,14 @@ Deno.serve(async (req: Request) => {
 
       if (!teacher || !verifySecret(password, teacher.password_hash)) {
         return jsonResponse(req, { error: 'NIP / ID Login atau kata sandi tidak sesuai.' }, 401);
+      }
+
+      if (hasEncryptedCol && teacher.role === 'TEACHER' && !teacher.password_encrypted) {
+        const teacherKeyMaterial = await getTeacherKeyMaterial(supabase);
+        await supabase
+          .from('teachers')
+          .update({ password_encrypted: encryptTextWithKey(password, teacherKeyMaterial) })
+          .eq('id', teacher.id);
       }
 
       const masterKey = await getMasterSecret(supabase);
@@ -806,7 +836,7 @@ Deno.serve(async (req: Request) => {
 
       const { data: teacher } = await supabase
         .from('teachers')
-        .select('id, password_hash')
+        .select('id, role, password_hash')
         .eq('id', auth.teacher!.teacherId)
         .maybeSingle();
 
@@ -815,10 +845,23 @@ Deno.serve(async (req: Request) => {
       }
 
       const nextHash = hashSecret(newPassword);
-      const { error: updateErr } = await supabase
+      const nextEncrypted =
+        teacher.role === 'TEACHER'
+          ? encryptTextWithKey(newPassword, await getTeacherKeyMaterial(supabase))
+          : '';
+
+      let { error: updateErr } = await supabase
         .from('teachers')
-        .update({ password_hash: nextHash })
+        .update({ password_hash: nextHash, password_encrypted: nextEncrypted })
         .eq('id', auth.teacher!.teacherId);
+
+      if (updateErr?.message?.includes('password_encrypted')) {
+        const fallbackUpdate = await supabase
+          .from('teachers')
+          .update({ password_hash: nextHash })
+          .eq('id', auth.teacher!.teacherId);
+        updateErr = fallbackUpdate.error;
+      }
 
       if (updateErr) {
         return jsonResponse(req, { error: `Gagal memperbarui kata sandi: ${updateErr.message}` }, 500);
@@ -1312,17 +1355,28 @@ Deno.serve(async (req: Request) => {
         return jsonResponse(req, { error: 'Akses ditolak. Fitur ini khusus Admin Sekolah.' }, 403);
       }
 
-      const [{ data: teachers }, { data: pkgRows }, { data: rawAssignments }] = await Promise.all([
+      const [teachersRes, { data: pkgRows }, { data: rawAssignments }, teacherKeyMaterial] = await Promise.all([
         supabase
           .from('teachers')
-          .select('id, name, nip, role, created_at')
+          .select('id, name, nip, role, password_encrypted, created_at')
           .order('role', { ascending: true })
           .order('name', { ascending: true }),
         supabase.from('exam_packages').select('teacher_id'),
         supabase
           .from('teacher_assignments')
           .select('id, teacher_id, subject_id, class_id, subjects(code, name), classes(name, grade_level)'),
+        getTeacherKeyMaterial(supabase),
       ]);
+
+      let teachers = teachersRes.data;
+      if (teachersRes.error?.message?.includes('password_encrypted')) {
+        const fallbackRes = await supabase
+          .from('teachers')
+          .select('id, name, nip, role, created_at')
+          .order('role', { ascending: true })
+          .order('name', { ascending: true });
+        teachers = (fallbackRes.data || []).map((row) => ({ ...row, password_encrypted: '' }));
+      }
 
       const mappedAssignments = (rawAssignments || []).map((row: Record<string, unknown>) => {
         const subj = row.subjects as { code: string; name: string } | null;
@@ -1339,11 +1393,19 @@ Deno.serve(async (req: Request) => {
         };
       });
 
-      const list = (teachers || []).map((t: Record<string, unknown>) => ({
-        ...t,
-        package_count: (pkgRows || []).filter((p: { teacher_id: number }) => p.teacher_id === t.id).length,
-        assignments: mappedAssignments.filter((a) => a.teacher_id === t.id),
-      }));
+      const list = (teachers || []).map((t: Record<string, unknown>) => {
+        const { password_encrypted: rawEnc, ...safeTeacher } = t;
+        const plainPassword =
+          t.role === 'TEACHER' && typeof rawEnc === 'string' && rawEnc
+            ? decryptTextWithKey(rawEnc, teacherKeyMaterial)
+            : null;
+        return {
+          ...safeTeacher,
+          plain_password: plainPassword,
+          package_count: (pkgRows || []).filter((p: { teacher_id: number }) => p.teacher_id === t.id).length,
+          assignments: mappedAssignments.filter((a) => a.teacher_id === t.id),
+        };
+      });
 
       return jsonResponse(req, { teachers: list });
     }
@@ -1378,16 +1440,51 @@ Deno.serve(async (req: Request) => {
         return jsonResponse(req, { error: 'Kata sandi awal harus terdiri dari 6–128 karakter.' }, 400);
       }
 
-      const { data: created, error } = await supabase
+      const encryptedPass =
+        cleanRole === 'TEACHER'
+          ? encryptTextWithKey(password, await getTeacherKeyMaterial(supabase))
+          : '';
+
+      let { data: created, error } = await supabase
         .from('teachers')
-        .insert({ name: cleanName, nip: cleanNip, password_hash: hashSecret(password), role: cleanRole })
+        .insert({
+          name: cleanName,
+          nip: cleanNip,
+          password_hash: hashSecret(password),
+          password_encrypted: encryptedPass,
+          role: cleanRole,
+        })
         .select('id, name, nip, role, created_at')
         .single();
+
+      if (error?.message?.includes('password_encrypted')) {
+        const fallbackInsert = await supabase
+          .from('teachers')
+          .insert({
+            name: cleanName,
+            nip: cleanNip,
+            password_hash: hashSecret(password),
+            role: cleanRole,
+          })
+          .select('id, name, nip, role, created_at')
+          .single();
+        created = fallbackInsert.data;
+        error = fallbackInsert.error;
+      }
 
       if (error || !created) {
         return jsonResponse(req, { error: `NIP / ID Login "${cleanNip}" sudah terdaftar.` }, 409);
       }
-      return jsonResponse(req, { teacher: created }, 201);
+      return jsonResponse(
+        req,
+        {
+          teacher: {
+            ...created,
+            plain_password: cleanRole === 'TEACHER' ? password : null,
+          },
+        },
+        201
+      );
     }
 
     if (method === 'POST' && path === '/admin/teachers/import') {
@@ -1461,6 +1558,8 @@ Deno.serve(async (req: Request) => {
       const errors: Array<{ lineNumber: number; raw: string; reason: string }> = [];
       let totalRows = 0;
 
+      const teacherKeyMaterial = await getTeacherKeyMaterial(supabase);
+
       for (let idx = 0; idx < lines.length; idx++) {
         const lineNumber = idx + 1;
         const line = lines[idx];
@@ -1532,20 +1631,41 @@ Deno.serve(async (req: Request) => {
           }
 
           if (rawPass) {
-            await supabase
+            const encrypted = role === 'TEACHER' ? encryptTextWithKey(rawPass, teacherKeyMaterial) : '';
+            const { error: updErr } = await supabase
               .from('teachers')
-              .update({ name, role, password_hash: hashSecret(rawPass) })
+              .update({ name, role, password_hash: hashSecret(rawPass), password_encrypted: encrypted })
               .eq('id', existing.id);
+            if (updErr?.message?.includes('password_encrypted')) {
+              await supabase
+                .from('teachers')
+                .update({ name, role, password_hash: hashSecret(rawPass) })
+                .eq('id', existing.id);
+            }
             importedCredentials.push({ name, nip, role, password: rawPass, action: 'UPDATED' });
           } else {
-            await supabase.from('teachers').update({ name, role }).eq('id', existing.id);
+            const updatePayload =
+              role === 'ADMIN' ? { name, role, password_encrypted: '' } : { name, role };
+            const { error: updErr } = await supabase
+              .from('teachers')
+              .update(updatePayload)
+              .eq('id', existing.id);
+            if (updErr?.message?.includes('password_encrypted')) {
+              await supabase.from('teachers').update({ name, role }).eq('id', existing.id);
+            }
             importedCredentials.push({ name, nip, role, password: 'Tetap (Tersimpan)', action: 'UPDATED' });
           }
         } else {
           const plainPass = rawPass || generateTeacherPass(8);
-          await supabase
+          const encrypted = role === 'TEACHER' ? encryptTextWithKey(plainPass, teacherKeyMaterial) : '';
+          const { error: insErr } = await supabase
             .from('teachers')
-            .insert({ name, nip, password_hash: hashSecret(plainPass), role });
+            .insert({ name, nip, password_hash: hashSecret(plainPass), password_encrypted: encrypted, role });
+          if (insErr?.message?.includes('password_encrypted')) {
+            await supabase
+              .from('teachers')
+              .insert({ name, nip, password_hash: hashSecret(plainPass), role });
+          }
           importedCredentials.push({ name, nip, role, password: plainPass, action: 'CREATED' });
         }
       }
@@ -1574,11 +1694,22 @@ Deno.serve(async (req: Request) => {
       const targetId = Number(adminTeacherMatch[1]);
 
       if (method === 'PUT') {
-        const { data: existing } = await supabase
+        let hasEncryptedCol = true;
+        let { data: existing, error: existingErr } = await supabase
           .from('teachers')
-          .select('id, name, nip, role, password_hash')
+          .select('id, name, nip, role, password_hash, password_encrypted')
           .eq('id', targetId)
           .maybeSingle();
+
+        if (existingErr?.message?.includes('password_encrypted')) {
+          hasEncryptedCol = false;
+          const fallbackExisting = await supabase
+            .from('teachers')
+            .select('id, name, nip, role, password_hash')
+            .eq('id', targetId)
+            .maybeSingle();
+          existing = fallbackExisting.data ? { ...fallbackExisting.data, password_encrypted: '' } : null;
+        }
 
         if (!existing) {
           return jsonResponse(req, { error: 'Akun guru tidak ditemukan.' }, 404);
@@ -1616,16 +1747,25 @@ Deno.serve(async (req: Request) => {
         }
 
         let nextHash = existing.password_hash;
+        let nextEncrypted = nextRole === 'ADMIN' ? '' : existing.password_encrypted || '';
         if (typeof newPassword === 'string' && newPassword.length > 0) {
           if (newPassword.length < 6 || newPassword.length > 128) {
             return jsonResponse(req, { error: 'Kata sandi baru harus terdiri dari 6–128 karakter.' }, 400);
           }
           nextHash = hashSecret(newPassword);
+          nextEncrypted =
+            nextRole === 'TEACHER'
+              ? encryptTextWithKey(newPassword, await getTeacherKeyMaterial(supabase))
+              : '';
         }
+
+        const updatePayload = hasEncryptedCol
+          ? { name: nextName, nip: nextNip, role: nextRole, password_hash: nextHash, password_encrypted: nextEncrypted }
+          : { name: nextName, nip: nextNip, role: nextRole, password_hash: nextHash };
 
         const { data: updated, error } = await supabase
           .from('teachers')
-          .update({ name: nextName, nip: nextNip, role: nextRole, password_hash: nextHash })
+          .update(updatePayload)
           .eq('id', targetId)
           .select('id, name, nip, role, created_at')
           .single();
@@ -1677,7 +1817,7 @@ Deno.serve(async (req: Request) => {
 
       const { data: teacher } = await supabase
         .from('teachers')
-        .select('id, name, nip')
+        .select('id, name, nip, role')
         .eq('id', targetId)
         .maybeSingle();
 
@@ -1695,11 +1835,22 @@ Deno.serve(async (req: Request) => {
       let generated = '';
       for (let i = 0; i < 8; i++) generated += chars[crypto.randomInt(0, chars.length)];
       const newPassword = trimmed || generated;
+      const encrypted =
+        teacher.role === 'TEACHER'
+          ? encryptTextWithKey(newPassword, await getTeacherKeyMaterial(supabase))
+          : '';
 
-      await supabase
+      const { error: resetErr } = await supabase
         .from('teachers')
-        .update({ password_hash: hashSecret(newPassword) })
+        .update({ password_hash: hashSecret(newPassword), password_encrypted: encrypted })
         .eq('id', targetId);
+
+      if (resetErr?.message?.includes('password_encrypted')) {
+        await supabase
+          .from('teachers')
+          .update({ password_hash: hashSecret(newPassword) })
+          .eq('id', targetId);
+      }
 
       return jsonResponse(req, {
         teacherId: teacher.id,

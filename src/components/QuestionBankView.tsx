@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { teacherApi } from '../api';
 import { useToast } from './ToastProvider';
+import { handleUppercaseChange } from '../utils/inputHelpers';
 import type {
   ClassItem,
   ExamPackage,
@@ -722,9 +723,10 @@ export const QuestionBankView: React.FC<QuestionBankViewProps> = ({
                 <input
                   type="text"
                   required
+                  autoCapitalize="characters"
                   value={pkgTitle}
-                  onChange={(e) => setPkgTitle(e.target.value)}
-                  placeholder="Contoh: PTS Matematika Kelas 7A"
+                  onChange={(e) => handleUppercaseChange(e, setPkgTitle)}
+                  placeholder="Contoh: PTS MATEMATIKA KELAS 7A"
                   className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
               </div>
