@@ -26,6 +26,83 @@ function slugify(value: string): string {
   );
 }
 
+function renderPdfHeaderAndMetadata(
+  doc: jsPDF,
+  options: {
+    subtitle: string;
+    leftRows: Array<[string, string]>;
+    rightRows: Array<[string, string]>;
+    margin: number;
+    contentWidth: number;
+    pageWidth: number;
+  }
+): number {
+  const { subtitle, leftRows, rightRows, margin, contentWidth, pageWidth } = options;
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(13);
+  doc.setTextColor(15, 23, 42);
+  doc.text(SCHOOL_NAME.toUpperCase(), margin, 16);
+
+  doc.setFontSize(10);
+  doc.setTextColor(29, 78, 216);
+  const subtitleLines = doc.splitTextToSize(subtitle, contentWidth) as string[];
+  const subtitleLineHeight = 4.6;
+  doc.text(subtitleLines, margin, 21.5);
+
+  const dividerY = 21.5 + Math.max(0, subtitleLines.length - 1) * subtitleLineHeight + 2.8;
+  doc.setDrawColor(203, 213, 225);
+  doc.setLineWidth(0.4);
+  doc.line(margin, dividerY, pageWidth - margin, dividerY);
+
+  doc.setFontSize(9);
+  doc.setTextColor(51, 65, 85);
+
+  const leftColX = margin;
+  const rightColX = margin + contentWidth * 0.52;
+  const labelW = 27.5;
+  const colonGap = 2.5;
+  const valMaxWidth = contentWidth * 0.48 - labelW - colonGap;
+  const lineHeight = 4.2;
+  const rowGap = 1.8;
+
+  let y = dividerY + 6;
+  const rowCount = Math.max(leftRows.length, rightRows.length);
+  for (let i = 0; i < rowCount; i++) {
+    const leftEntry = leftRows[i];
+    const rightEntry = rightRows[i];
+
+    doc.setFont('helvetica', 'normal');
+    const leftLines = leftEntry
+      ? (doc.splitTextToSize(leftEntry[1] || '-', valMaxWidth) as string[])
+      : [];
+    const rightLines = rightEntry
+      ? (doc.splitTextToSize(rightEntry[1] || '-', valMaxWidth) as string[])
+      : [];
+
+    if (leftEntry) {
+      doc.setFont('helvetica', 'bold');
+      doc.text(leftEntry[0], leftColX, y);
+      doc.setFont('helvetica', 'normal');
+      doc.text(':', leftColX + labelW, y);
+      doc.text(leftLines, leftColX + labelW + colonGap, y);
+    }
+
+    if (rightEntry) {
+      doc.setFont('helvetica', 'bold');
+      doc.text(rightEntry[0], rightColX, y);
+      doc.setFont('helvetica', 'normal');
+      doc.text(':', rightColX + labelW, y);
+      doc.text(rightLines, rightColX + labelW + colonGap, y);
+    }
+
+    const maxLines = Math.max(1, leftLines.length, rightLines.length);
+    y += maxLines * lineHeight + rowGap;
+  }
+
+  return y;
+}
+
 export function downloadStudentAnswerSheetPdf(review: SessionReviewPayload): void {
   const doc = new jsPDF({
     orientation: 'portrait',
@@ -36,29 +113,6 @@ export function downloadStudentAnswerSheetPdf(review: SessionReviewPayload): voi
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 14;
   const contentWidth = pageWidth - margin * 2;
-
-  // School Header
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(13);
-  doc.setTextColor(15, 23, 42);
-  doc.text(SCHOOL_NAME.toUpperCase(), margin, 16);
-
-  doc.setFontSize(10);
-  doc.setTextColor(29, 78, 216);
-  doc.text('LEMBAR JAWABAN PESERTA UJIAN', margin, 21.5);
-
-  doc.setDrawColor(203, 213, 225);
-  doc.setLineWidth(0.4);
-  doc.line(margin, 24, pageWidth - margin, 24);
-
-  // Two-column metadata block
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
-  doc.setTextColor(51, 65, 85);
-
-  const leftColX = margin;
-  const rightColX = margin + contentWidth * 0.52;
-  const labelW = 28;
 
   const leftRows: Array<[string, string]> = [
     ['Nama Siswa', review.student.name],
@@ -74,23 +128,14 @@ export function downloadStudentAnswerSheetPdf(review: SessionReviewPayload): voi
     ['Tanggal Ujian', formatExamDateIndo(review.package.examDate)],
   ];
 
-  let y = 30;
-  for (let i = 0; i < leftRows.length; i++) {
-    const [lLabel, lVal] = leftRows[i];
-    const [rLabel, rVal] = rightRows[i];
-
-    doc.setFont('helvetica', 'bold');
-    doc.text(lLabel, leftColX, y);
-    doc.setFont('helvetica', 'normal');
-    doc.text(`: ${lVal}`, leftColX + labelW, y, { maxWidth: contentWidth * 0.48 - labelW });
-
-    doc.setFont('helvetica', 'bold');
-    doc.text(rLabel, rightColX, y);
-    doc.setFont('helvetica', 'normal');
-    doc.text(`: ${rVal}`, rightColX + labelW, y, { maxWidth: contentWidth * 0.48 - labelW });
-
-    y += 5.5;
-  }
+  let y = renderPdfHeaderAndMetadata(doc, {
+    subtitle: 'LEMBAR JAWABAN PESERTA UJIAN',
+    leftRows,
+    rightRows,
+    margin,
+    contentWidth,
+    pageWidth,
+  });
 
   // Summary score bar
   y += 2;
@@ -240,27 +285,6 @@ export function downloadRecapReportPdf(params: RecapPdfParams): void {
   const margin = 14;
   const contentWidth = pageWidth - margin * 2;
 
-  // 1. Header MTs Nurul Islam Gunung Sari
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(13);
-  doc.setTextColor(15, 23, 42);
-  doc.text(SCHOOL_NAME.toUpperCase(), margin, 16);
-
-  doc.setFontSize(10);
-  doc.setTextColor(29, 78, 216);
-  doc.text(`REKAPITULASI NILAI UJIAN — ${pkgInfo.title}`, margin, 21.5);
-
-  doc.setDrawColor(203, 213, 225);
-  doc.setLineWidth(0.4);
-  doc.line(margin, 24, pageWidth - margin, 24);
-
-  // Header metadata fields
-  doc.setFontSize(9);
-  doc.setTextColor(51, 65, 85);
-  const leftColX = margin;
-  const rightColX = margin + contentWidth * 0.52;
-  const labelW = 28;
-
   const leftMeta: Array<[string, string]> = [
     ['Kelas', pkgInfo.className],
     ['Mata Pelajaran', pkgInfo.subjectName],
@@ -273,23 +297,14 @@ export function downloadRecapReportPdf(params: RecapPdfParams): void {
     ['KKM', String(kkm)],
   ];
 
-  let y = 30;
-  for (let i = 0; i < leftMeta.length; i++) {
-    const [lLabel, lVal] = leftMeta[i];
-    const [rLabel, rVal] = rightMeta[i];
-
-    doc.setFont('helvetica', 'bold');
-    doc.text(lLabel, leftColX, y);
-    doc.setFont('helvetica', 'normal');
-    doc.text(`: ${lVal}`, leftColX + labelW, y, { maxWidth: contentWidth * 0.48 - labelW });
-
-    doc.setFont('helvetica', 'bold');
-    doc.text(rLabel, rightColX, y);
-    doc.setFont('helvetica', 'normal');
-    doc.text(`: ${rVal}`, rightColX + labelW, y, { maxWidth: contentWidth * 0.48 - labelW });
-
-    y += 5.5;
-  }
+  let y = renderPdfHeaderAndMetadata(doc, {
+    subtitle: `REKAPITULASI NILAI UJIAN — ${pkgInfo.title}`,
+    leftRows: leftMeta,
+    rightRows: rightMeta,
+    margin,
+    contentWidth,
+    pageWidth,
+  });
 
   // 2. 4 Summary Cards before table (Peserta -> Rata-rata -> Tuntas -> Remedial)
   y += 2;
