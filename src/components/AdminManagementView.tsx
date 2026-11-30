@@ -834,29 +834,20 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
                 <p className="text-xs text-slate-500 mt-1">Ubah filter pencarian atau tambahkan guru baru.</p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[820px] xl:min-w-0 text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                      <th className="py-3 px-4">Nama &amp; NIP / ID</th>
-                      <th className="py-3 px-4">Peran</th>
-                      <th className="py-3 px-4">Kata Sandi</th>
-                      <th className="py-3 px-4">Penugasan Mapel &amp; Kelas</th>
-                      <th className="py-3 px-4 text-right">Paket Ujian</th>
-                      <th className="py-3 px-4 text-right">Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {filteredTeachers.map((t) => {
-                      const isSelf = t.id === currentTeacherId;
-                      const isBusy = busyTeacherId === t.id;
-                      const assignments = t.assignments || [];
-                      const isPasswordVisible = Boolean(revealedPasswordIds[t.id]);
-                      return (
-                        <tr key={t.id} className="hover:bg-slate-50/70 align-top">
-                          <td className="py-3.5 px-4">
-                            <div className="font-semibold text-slate-900 flex items-center gap-2">
-                              <span>{t.name}</span>
+              <>
+                {/* Mobile Card List (< md) */}
+                <div className="md:hidden divide-y divide-slate-100">
+                  {filteredTeachers.map((t) => {
+                    const isSelf = t.id === currentTeacherId;
+                    const isBusy = busyTeacherId === t.id;
+                    const assignments = t.assignments || [];
+                    const isPasswordVisible = Boolean(revealedPasswordIds[t.id]);
+                    return (
+                      <div key={t.id} className="p-4 space-y-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-sm font-semibold text-slate-900">{t.name}</span>
                               {isSelf && (
                                 <span className="text-[10px] font-semibold text-blue-700">
                                   (Akun Anda)
@@ -864,151 +855,333 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
                               )}
                             </div>
                             <div className="text-[11px] font-mono text-slate-500 mt-0.5">{t.nip}</div>
-                          </td>
+                          </div>
+                          <span
+                            className={`text-[11px] font-semibold px-2 py-0.5 rounded border shrink-0 ${
+                              t.role === 'ADMIN'
+                                ? 'text-blue-700 bg-blue-50 border-blue-200'
+                                : 'text-slate-700 bg-slate-100 border-slate-200'
+                            }`}
+                          >
+                            {t.role === 'ADMIN' ? 'Admin' : 'Guru'}
+                          </span>
+                        </div>
 
-                          <td className="py-3.5 px-4 whitespace-nowrap">
-                            <span
-                              className={`text-xs font-semibold ${
-                                t.role === 'ADMIN' ? 'text-blue-700' : 'text-slate-700'
-                              }`}
-                            >
-                              {t.role === 'ADMIN' ? 'Admin Sekolah' : 'Guru Mapel'}
-                            </span>
-                          </td>
-
-                          <td className="py-3.5 px-4 whitespace-nowrap">
-                            {t.role === 'ADMIN' ? (
-                              <span className="text-[11px] font-medium text-slate-400">Dilindungi</span>
-                            ) : t.plain_password ? (
-                              <div className="inline-flex items-center gap-1.5">
-                                <span
-                                  className={`font-mono tracking-wider ${
-                                    isPasswordVisible ? 'font-bold text-blue-700' : 'text-slate-500'
-                                  }`}
-                                >
-                                  {isPasswordVisible ? t.plain_password : '••••••'}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => toggleRevealTeacherPassword(t.id)}
-                                  className="p-1 text-slate-400 hover:text-blue-700 hover:bg-blue-50 rounded transition-colors cursor-pointer"
-                                  title={isPasswordVisible ? 'Tutup kata sandi' : 'Lihat kata sandi'}
-                                  aria-label={
-                                    isPasswordVisible
-                                      ? `Tutup kata sandi ${t.name}`
-                                      : `Lihat kata sandi ${t.name}`
-                                  }
-                                >
-                                  {isPasswordVisible ? (
-                                    <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
-                                  ) : (
-                                    <Eye className="w-3.5 h-3.5" aria-hidden="true" />
-                                  )}
-                                </button>
-                              </div>
-                            ) : (
-                              <span
-                                className="text-[11px] text-slate-400"
-                                title="Perbarui kata sandi 1x lewat Edit atau saat guru login agar tersimpan"
-                              >
-                                Belum terekam
-                              </span>
-                            )}
-                          </td>
-
-                          <td className="py-3.5 px-4">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              {assignments.length === 0 ? (
-                                <span className="text-[11px] text-slate-400">Belum ada penugasan</span>
-                              ) : (
-                                assignments.map((a) => (
+                        <div className="bg-slate-50 border border-slate-200/80 rounded-lg px-3 py-2 flex items-center justify-between gap-3 text-xs">
+                          <div>
+                            <div className="text-[10px] text-slate-400">Kata Sandi</div>
+                            <div className="mt-0.5">
+                              {t.role === 'ADMIN' ? (
+                                <span className="text-[11px] font-medium text-slate-400">Dilindungi</span>
+                              ) : t.plain_password ? (
+                                <div className="inline-flex items-center gap-1.5">
                                   <span
-                                    key={a.id}
-                                    className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 border border-slate-200 rounded text-[11px] text-slate-700"
+                                    className={`font-mono tracking-wider ${
+                                      isPasswordVisible ? 'font-bold text-blue-700' : 'text-slate-600'
+                                    }`}
                                   >
-                                    <span>
-                                      {a.subject_code} · {a.class_name}
-                                    </span>
-                                    {confirmRemoveAssignId === a.id ? (
-                                      <span className="inline-flex items-center gap-1 ml-1 pl-1 border-l border-slate-300">
-                                        <button
-                                          type="button"
-                                          disabled={busyAssignId === a.id}
-                                          onClick={() => handleRemoveAssignment(a.id)}
-                                          className="px-1.5 py-0.5 text-[10px] font-bold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 rounded cursor-pointer"
-                                        >
-                                          {busyAssignId === a.id ? '...' : 'Hapus'}
-                                        </button>
-                                        <button
-                                          type="button"
-                                          disabled={busyAssignId === a.id}
-                                          onClick={() => setConfirmRemoveAssignId(null)}
-                                          className="px-1 py-0.5 text-[10px] font-medium text-slate-600 hover:text-slate-900 disabled:opacity-50 cursor-pointer"
-                                        >
-                                          Batal
-                                        </button>
-                                      </span>
+                                    {isPasswordVisible ? t.plain_password : '••••••'}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleRevealTeacherPassword(t.id)}
+                                    className="p-1 text-slate-400 hover:text-blue-700 hover:bg-blue-50 rounded transition-colors cursor-pointer"
+                                    aria-label={
+                                      isPasswordVisible
+                                        ? `Tutup kata sandi ${t.name}`
+                                        : `Lihat kata sandi ${t.name}`
+                                    }
+                                  >
+                                    {isPasswordVisible ? (
+                                      <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
                                     ) : (
+                                      <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                                    )}
+                                  </button>
+                                </div>
+                              ) : (
+                                <span className="text-[11px] text-slate-400">Belum terekam</span>
+                              )}
+                            </div>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <div className="text-[10px] text-slate-400">Paket Ujian</div>
+                            <div className="font-mono font-semibold text-slate-800 tabular-nums mt-0.5">
+                              {t.package_count ?? 0}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div>
+                          <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
+                            Penugasan Mapel &amp; Kelas
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {assignments.length === 0 ? (
+                              <span className="text-[11px] text-slate-400">Belum ada penugasan</span>
+                            ) : (
+                              assignments.map((a) => (
+                                <span
+                                  key={a.id}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 border border-slate-200 rounded text-[11px] text-slate-700"
+                                >
+                                  <span>
+                                    {a.subject_code} · {a.class_name}
+                                  </span>
+                                  {confirmRemoveAssignId === a.id ? (
+                                    <span className="inline-flex items-center gap-1 ml-1 pl-1 border-l border-slate-300">
                                       <button
                                         type="button"
                                         disabled={busyAssignId === a.id}
-                                        onClick={() => setConfirmRemoveAssignId(a.id)}
-                                        className="text-slate-400 hover:text-red-600 disabled:opacity-50 cursor-pointer"
-                                        title="Hapus penugasan"
-                                        aria-label={`Hapus penugasan ${a.subject_code} ${a.class_name}`}
+                                        onClick={() => handleRemoveAssignment(a.id)}
+                                        className="px-1.5 py-0.5 text-[10px] font-bold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 rounded cursor-pointer"
                                       >
-                                        <X className="w-3 h-3" />
+                                        {busyAssignId === a.id ? '...' : 'Hapus'}
                                       </button>
-                                    )}
-                                  </span>
-                                ))
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => openAssignModal(t)}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-blue-700 hover:bg-blue-50 rounded cursor-pointer"
-                              >
-                                <Link2 className="w-3 h-3" />
-                                Tugaskan
-                              </button>
-                            </div>
-                          </td>
+                                      <button
+                                        type="button"
+                                        disabled={busyAssignId === a.id}
+                                        onClick={() => setConfirmRemoveAssignId(null)}
+                                        className="px-1 py-0.5 text-[10px] font-medium text-slate-600 hover:text-slate-900 disabled:opacity-50 cursor-pointer"
+                                      >
+                                        Batal
+                                      </button>
+                                    </span>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      disabled={busyAssignId === a.id}
+                                      onClick={() => setConfirmRemoveAssignId(a.id)}
+                                      className="text-slate-400 hover:text-red-600 disabled:opacity-50 cursor-pointer"
+                                      aria-label={`Hapus penugasan ${a.subject_code} ${a.class_name}`}
+                                    >
+                                      <X className="w-3 h-3" />
+                                    </button>
+                                  )}
+                                </span>
+                              ))
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => openAssignModal(t)}
+                              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded cursor-pointer"
+                            >
+                              <Link2 className="w-3 h-3" />
+                              Tugaskan
+                            </button>
+                          </div>
+                        </div>
 
-                          <td className="py-3.5 px-4 text-right font-mono font-semibold text-slate-800 tabular-nums whitespace-nowrap">
-                            {t.package_count ?? 0}
-                          </td>
+                        <div className="flex items-center justify-end gap-2 pt-1">
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => openEditTeacherModal(t)}
+                            className="inline-flex items-center justify-center min-h-[38px] px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 rounded-lg transition-colors cursor-pointer"
+                          >
+                            Edit
+                          </button>
+                          {!isSelf && (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => setDeleteTargetTeacher(t)}
+                              className="inline-flex items-center justify-center gap-1 min-h-[38px] px-2.5 py-1.5 text-xs font-semibold text-red-600 bg-red-50/70 hover:bg-red-100 disabled:opacity-50 rounded-lg transition-colors cursor-pointer"
+                              aria-label={`Hapus akun ${t.name}`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                              Hapus
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
 
-                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center gap-1">
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => openEditTeacherModal(t)}
-                                className="px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-blue-700 hover:bg-blue-50 disabled:opacity-50 rounded-lg transition-colors cursor-pointer"
-                                title="Edit Data Guru"
-                              >
-                                Edit
-                              </button>
-                              {!isSelf && (
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => setDeleteTargetTeacher(t)}
-                                  className="inline-flex items-center justify-center p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-50 rounded-lg transition-colors cursor-pointer"
-                                  title="Hapus Akun Guru"
-                                  aria-label={`Hapus akun ${t.name}`}
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                                </button>
-                              )}
-                            </div>
-                          </td>
+                {/* Tablet & Desktop Table (md+) */}
+                <div className="hidden md:block">
+                  <div className="flex xl:hidden items-center justify-between px-4 py-2 bg-slate-50/80 border-b border-slate-200 text-[11px] text-slate-500">
+                    <span>Geser tabel ke samping untuk melihat penugasan &amp; tombol aksi</span>
+                    <span className="font-mono" aria-hidden="true">→</span>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[820px] xl:min-w-0 text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                          <th className="py-3 px-4">Nama &amp; NIP / ID</th>
+                          <th className="py-3 px-4">Peran</th>
+                          <th className="py-3 px-4">Kata Sandi</th>
+                          <th className="py-3 px-4">Penugasan Mapel &amp; Kelas</th>
+                          <th className="py-3 px-4 text-right">Paket Ujian</th>
+                          <th className="py-3 px-4 text-right">Aksi</th>
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {filteredTeachers.map((t) => {
+                          const isSelf = t.id === currentTeacherId;
+                          const isBusy = busyTeacherId === t.id;
+                          const assignments = t.assignments || [];
+                          const isPasswordVisible = Boolean(revealedPasswordIds[t.id]);
+                          return (
+                            <tr key={t.id} className="hover:bg-slate-50/70 align-top">
+                              <td className="py-3.5 px-4">
+                                <div className="font-semibold text-slate-900 flex items-center gap-2">
+                                  <span>{t.name}</span>
+                                  {isSelf && (
+                                    <span className="text-[10px] font-semibold text-blue-700">
+                                      (Akun Anda)
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="text-[11px] font-mono text-slate-500 mt-0.5">{t.nip}</div>
+                              </td>
+
+                              <td className="py-3.5 px-4 whitespace-nowrap">
+                                <span
+                                  className={`text-xs font-semibold ${
+                                    t.role === 'ADMIN' ? 'text-blue-700' : 'text-slate-700'
+                                  }`}
+                                >
+                                  {t.role === 'ADMIN' ? 'Admin Sekolah' : 'Guru Mapel'}
+                                </span>
+                              </td>
+
+                              <td className="py-3.5 px-4 whitespace-nowrap">
+                                {t.role === 'ADMIN' ? (
+                                  <span className="text-[11px] font-medium text-slate-400">Dilindungi</span>
+                                ) : t.plain_password ? (
+                                  <div className="inline-flex items-center gap-1.5">
+                                    <span
+                                      className={`font-mono tracking-wider ${
+                                        isPasswordVisible ? 'font-bold text-blue-700' : 'text-slate-500'
+                                      }`}
+                                    >
+                                      {isPasswordVisible ? t.plain_password : '••••••'}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => toggleRevealTeacherPassword(t.id)}
+                                      className="p-1 text-slate-400 hover:text-blue-700 hover:bg-blue-50 rounded transition-colors cursor-pointer"
+                                      title={isPasswordVisible ? 'Tutup kata sandi' : 'Lihat kata sandi'}
+                                      aria-label={
+                                        isPasswordVisible
+                                          ? `Tutup kata sandi ${t.name}`
+                                          : `Lihat kata sandi ${t.name}`
+                                      }
+                                    >
+                                      {isPasswordVisible ? (
+                                        <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />
+                                      ) : (
+                                        <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                                      )}
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <span
+                                    className="text-[11px] text-slate-400"
+                                    title="Perbarui kata sandi 1x lewat Edit atau saat guru login agar tersimpan"
+                                  >
+                                    Belum terekam
+                                  </span>
+                                )}
+                              </td>
+
+                              <td className="py-3.5 px-4">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {assignments.length === 0 ? (
+                                    <span className="text-[11px] text-slate-400">Belum ada penugasan</span>
+                                  ) : (
+                                    assignments.map((a) => (
+                                      <span
+                                        key={a.id}
+                                        className="inline-flex items-center gap-1 px-2 py-0.5 bg-slate-100 border border-slate-200 rounded text-[11px] text-slate-700"
+                                      >
+                                        <span>
+                                          {a.subject_code} · {a.class_name}
+                                        </span>
+                                        {confirmRemoveAssignId === a.id ? (
+                                          <span className="inline-flex items-center gap-1 ml-1 pl-1 border-l border-slate-300">
+                                            <button
+                                              type="button"
+                                              disabled={busyAssignId === a.id}
+                                              onClick={() => handleRemoveAssignment(a.id)}
+                                              className="px-1.5 py-0.5 text-[10px] font-bold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 rounded cursor-pointer"
+                                            >
+                                              {busyAssignId === a.id ? '...' : 'Hapus'}
+                                            </button>
+                                            <button
+                                              type="button"
+                                              disabled={busyAssignId === a.id}
+                                              onClick={() => setConfirmRemoveAssignId(null)}
+                                              className="px-1 py-0.5 text-[10px] font-medium text-slate-600 hover:text-slate-900 disabled:opacity-50 cursor-pointer"
+                                            >
+                                              Batal
+                                            </button>
+                                          </span>
+                                        ) : (
+                                          <button
+                                            type="button"
+                                            disabled={busyAssignId === a.id}
+                                            onClick={() => setConfirmRemoveAssignId(a.id)}
+                                            className="text-slate-400 hover:text-red-600 disabled:opacity-50 cursor-pointer"
+                                            title="Hapus penugasan"
+                                            aria-label={`Hapus penugasan ${a.subject_code} ${a.class_name}`}
+                                          >
+                                            <X className="w-3 h-3" />
+                                          </button>
+                                        )}
+                                      </span>
+                                    ))
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => openAssignModal(t)}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-blue-700 hover:bg-blue-50 rounded cursor-pointer"
+                                  >
+                                    <Link2 className="w-3 h-3" />
+                                    Tugaskan
+                                  </button>
+                                </div>
+                              </td>
+
+                              <td className="py-3.5 px-4 text-right font-mono font-semibold text-slate-800 tabular-nums whitespace-nowrap">
+                                {t.package_count ?? 0}
+                              </td>
+
+                              <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                                <div className="inline-flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => openEditTeacherModal(t)}
+                                    className="px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-blue-700 hover:bg-blue-50 disabled:opacity-50 rounded-lg transition-colors cursor-pointer"
+                                    title="Edit Data Guru"
+                                  >
+                                    Edit
+                                  </button>
+                                  {!isSelf && (
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => setDeleteTargetTeacher(t)}
+                                      className="inline-flex items-center justify-center p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-50 rounded-lg transition-colors cursor-pointer"
+                                      title="Hapus Akun Guru"
+                                      aria-label={`Hapus akun ${t.name}`}
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                    </button>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </>
             )}
           </div>
         </div>
@@ -1049,67 +1222,111 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
                 <p className="text-xs text-slate-500 mt-1">Tambahkan mata pelajaran pertama untuk mulai membuat paket ujian.</p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[540px] sm:min-w-0 text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                      <th className="py-3 px-4">Kode</th>
-                      <th className="py-3 px-4">Nama Mata Pelajaran</th>
-                      <th className="py-3 px-4 text-right">Paket Ujian</th>
-                      <th className="py-3 px-4 text-right">Total Soal</th>
-                      <th className="py-3 px-4 text-right">Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {subjects.map((subj) => {
-                      const pkgCount = subj.package_count ?? 0;
-                      const qCount = subj.question_count ?? 0;
-                      const isBusy = busySubjectId === subj.id;
-                      return (
-                        <tr key={subj.id} className="hover:bg-slate-50/70">
-                          <td className="py-3.5 px-4 font-mono font-bold text-blue-700 whitespace-nowrap">
-                            {subj.code}
-                          </td>
-                          <td className="py-3.5 px-4 font-semibold text-slate-900">{subj.name}</td>
-                          <td className="py-3.5 px-4 text-right font-mono font-semibold text-slate-800 tabular-nums">
-                            {pkgCount}
-                          </td>
-                          <td className="py-3.5 px-4 text-right font-mono text-slate-600 tabular-nums">
-                            {qCount}
-                          </td>
-                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center gap-1">
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => openEditSubjectModal(subj)}
-                                className="px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-blue-700 hover:bg-blue-50 disabled:opacity-50 rounded-lg transition-colors cursor-pointer"
-                                title="Edit Mata Pelajaran"
-                              >
-                                Edit
-                              </button>
-                              <button
-                                type="button"
-                                disabled={pkgCount > 0 || isBusy}
-                                onClick={() => setDeleteTargetSubject(subj)}
-                                className="inline-flex items-center justify-center p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-slate-400 disabled:cursor-not-allowed rounded-lg transition-colors cursor-pointer"
-                                title={
-                                  pkgCount > 0
-                                    ? `Tidak dapat dihapus karena masih digunakan ${pkgCount} paket ujian`
-                                    : 'Hapus Mata Pelajaran'
-                                }
-                                aria-label={`Hapus mata pelajaran ${subj.name}`}
-                              >
-                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <>
+                {/* Mobile Card List (< md) */}
+                <div className="md:hidden divide-y divide-slate-100">
+                  {subjects.map((subj) => {
+                    const pkgCount = subj.package_count ?? 0;
+                    const qCount = subj.question_count ?? 0;
+                    const isBusy = busySubjectId === subj.id;
+                    return (
+                      <div key={subj.id} className="p-4 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-xs font-bold text-blue-700">{subj.code}</span>
+                            <span className="text-sm font-semibold text-slate-900 truncate">{subj.name}</span>
+                          </div>
+                          <div className="text-[11px] font-mono text-slate-500 tabular-nums mt-1">
+                            {pkgCount} Paket Ujian · {qCount} Soal
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => openEditSubjectModal(subj)}
+                            className="min-h-[36px] px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 rounded-lg transition-colors cursor-pointer"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            disabled={pkgCount > 0 || isBusy}
+                            onClick={() => setDeleteTargetSubject(subj)}
+                            className="inline-flex items-center justify-center min-h-[36px] min-w-[36px] p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-30 disabled:cursor-not-allowed rounded-lg transition-colors cursor-pointer"
+                            aria-label={`Hapus mata pelajaran ${subj.name}`}
+                          >
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Tablet & Desktop Table (md+) */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full min-w-[540px] sm:min-w-0 text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                        <th className="py-3 px-4">Kode</th>
+                        <th className="py-3 px-4">Nama Mata Pelajaran</th>
+                        <th className="py-3 px-4 text-right">Paket Ujian</th>
+                        <th className="py-3 px-4 text-right">Total Soal</th>
+                        <th className="py-3 px-4 text-right">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {subjects.map((subj) => {
+                        const pkgCount = subj.package_count ?? 0;
+                        const qCount = subj.question_count ?? 0;
+                        const isBusy = busySubjectId === subj.id;
+                        return (
+                          <tr key={subj.id} className="hover:bg-slate-50/70">
+                            <td className="py-3.5 px-4 font-mono font-bold text-blue-700 whitespace-nowrap">
+                              {subj.code}
+                            </td>
+                            <td className="py-3.5 px-4 font-semibold text-slate-900">{subj.name}</td>
+                            <td className="py-3.5 px-4 text-right font-mono font-semibold text-slate-800 tabular-nums">
+                              {pkgCount}
+                            </td>
+                            <td className="py-3.5 px-4 text-right font-mono text-slate-600 tabular-nums">
+                              {qCount}
+                            </td>
+                            <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => openEditSubjectModal(subj)}
+                                  className="px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-blue-700 hover:bg-blue-50 disabled:opacity-50 rounded-lg transition-colors cursor-pointer"
+                                  title="Edit Mata Pelajaran"
+                                >
+                                  Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={pkgCount > 0 || isBusy}
+                                  onClick={() => setDeleteTargetSubject(subj)}
+                                  className="inline-flex items-center justify-center p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-slate-400 disabled:cursor-not-allowed rounded-lg transition-colors cursor-pointer"
+                                  title={
+                                    pkgCount > 0
+                                      ? `Tidak dapat dihapus karena masih digunakan ${pkgCount} paket ujian`
+                                      : 'Hapus Mata Pelajaran'
+                                  }
+                                  aria-label={`Hapus mata pelajaran ${subj.name}`}
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </div>
         </div>
@@ -1150,70 +1367,119 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
                 <p className="text-xs text-slate-500 mt-1">Tambahkan kelas pertama (misal: 7A, 8A, 9A) untuk mengelompokkan siswa.</p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[540px] sm:min-w-0 text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                      <th className="py-3 px-4">Nama Kelas</th>
-                      <th className="py-3 px-4">Tingkat</th>
-                      <th className="py-3 px-4 text-right">Jumlah Siswa</th>
-                      <th className="py-3 px-4 text-right">Paket Ujian</th>
-                      <th className="py-3 px-4 text-right">Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {classesList.map((cls) => {
-                      const stCount = cls.student_count ?? 0;
-                      const pkgCount = cls.package_count ?? 0;
-                      const isInUse = stCount > 0 || pkgCount > 0;
-                      const isBusy = busyClassId === cls.id;
-                      return (
-                        <tr key={cls.id} className="hover:bg-slate-50/70">
-                          <td className="py-3.5 px-4 font-mono font-bold text-slate-900 whitespace-nowrap">
-                            Kelas {cls.name}
-                          </td>
-                          <td className="py-3.5 px-4 text-slate-600 tabular-nums">
-                            Tingkat {cls.grade_level}
-                          </td>
-                          <td className="py-3.5 px-4 text-right font-mono font-semibold text-slate-800 tabular-nums">
-                            {stCount}
-                          </td>
-                          <td className="py-3.5 px-4 text-right font-mono text-slate-600 tabular-nums">
-                            {pkgCount}
-                          </td>
-                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center gap-1">
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => openEditClassModal(cls)}
-                                className="px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-blue-700 hover:bg-blue-50 disabled:opacity-50 rounded-lg transition-colors cursor-pointer"
-                                title="Edit Kelas"
-                              >
-                                Edit
-                              </button>
-                              <button
-                                type="button"
-                                disabled={isInUse || isBusy}
-                                onClick={() => setDeleteTargetClass(cls)}
-                                className="inline-flex items-center justify-center p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-slate-400 disabled:cursor-not-allowed rounded-lg transition-colors cursor-pointer"
-                                title={
-                                  isInUse
-                                    ? `Tidak dapat dihapus karena masih memiliki ${stCount} siswa dan ${pkgCount} paket ujian`
-                                    : 'Hapus Kelas'
-                                }
-                                aria-label={`Hapus kelas ${cls.name}`}
-                              >
-                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <>
+                {/* Mobile Card List (< md) */}
+                <div className="md:hidden divide-y divide-slate-100">
+                  {classesList.map((cls) => {
+                    const stCount = cls.student_count ?? 0;
+                    const pkgCount = cls.package_count ?? 0;
+                    const isInUse = stCount > 0 || pkgCount > 0;
+                    const isBusy = busyClassId === cls.id;
+                    return (
+                      <div key={cls.id} className="p-4 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-sm font-bold text-slate-900">
+                              Kelas {cls.name}
+                            </span>
+                            <span className="text-[11px] text-slate-500 tabular-nums">
+                              · Tingkat {cls.grade_level}
+                            </span>
+                          </div>
+                          <div className="text-[11px] font-mono text-slate-500 tabular-nums mt-1">
+                            {stCount} Siswa · {pkgCount} Paket Ujian
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => openEditClassModal(cls)}
+                            className="min-h-[36px] px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 rounded-lg transition-colors cursor-pointer"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isInUse || isBusy}
+                            onClick={() => setDeleteTargetClass(cls)}
+                            className="inline-flex items-center justify-center min-h-[36px] min-w-[36px] p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-30 disabled:cursor-not-allowed rounded-lg transition-colors cursor-pointer"
+                            aria-label={`Hapus kelas ${cls.name}`}
+                          >
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Tablet & Desktop Table (md+) */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full min-w-[540px] sm:min-w-0 text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                        <th className="py-3 px-4">Nama Kelas</th>
+                        <th className="py-3 px-4">Tingkat</th>
+                        <th className="py-3 px-4 text-right">Jumlah Siswa</th>
+                        <th className="py-3 px-4 text-right">Paket Ujian</th>
+                        <th className="py-3 px-4 text-right">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {classesList.map((cls) => {
+                        const stCount = cls.student_count ?? 0;
+                        const pkgCount = cls.package_count ?? 0;
+                        const isInUse = stCount > 0 || pkgCount > 0;
+                        const isBusy = busyClassId === cls.id;
+                        return (
+                          <tr key={cls.id} className="hover:bg-slate-50/70">
+                            <td className="py-3.5 px-4 font-mono font-bold text-slate-900 whitespace-nowrap">
+                              Kelas {cls.name}
+                            </td>
+                            <td className="py-3.5 px-4 text-slate-600 tabular-nums">
+                              Tingkat {cls.grade_level}
+                            </td>
+                            <td className="py-3.5 px-4 text-right font-mono font-semibold text-slate-800 tabular-nums">
+                              {stCount}
+                            </td>
+                            <td className="py-3.5 px-4 text-right font-mono text-slate-600 tabular-nums">
+                              {pkgCount}
+                            </td>
+                            <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => openEditClassModal(cls)}
+                                  className="px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-blue-700 hover:bg-blue-50 disabled:opacity-50 rounded-lg transition-colors cursor-pointer"
+                                  title="Edit Kelas"
+                                >
+                                  Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isInUse || isBusy}
+                                  onClick={() => setDeleteTargetClass(cls)}
+                                  className="inline-flex items-center justify-center p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-slate-400 disabled:cursor-not-allowed rounded-lg transition-colors cursor-pointer"
+                                  title={
+                                    isInUse
+                                      ? `Tidak dapat dihapus karena masih memiliki ${stCount} siswa dan ${pkgCount} paket ujian`
+                                      : 'Hapus Kelas'
+                                  }
+                                  aria-label={`Hapus kelas ${cls.name}`}
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </div>
         </div>

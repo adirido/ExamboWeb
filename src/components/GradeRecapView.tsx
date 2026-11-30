@@ -639,132 +639,255 @@ export const GradeRecapView: React.FC<GradeRecapViewProps> = ({
             </div>
           )}
 
-          <div className="overflow-x-auto">
-            <table className={`w-full ${isProctorOnly ? 'min-w-[560px]' : 'min-w-[900px]'} xl:min-w-0 table-fixed text-left border-collapse`}>
-              <colgroup>
-                <col className="w-[50px]" />
-                <col className="w-[100px]" />
-                <col />
-                {!isProctorOnly && <col className="w-[105px]" />}
-                {!isProctorOnly && <col className="w-[95px]" />}
-                {!isProctorOnly && <col className="w-[105px]" />}
-                <col className="w-[140px]" />
-                <col className="w-[105px]" />
-                {!isProctorOnly && <col className="w-[125px] no-print" />}
-              </colgroup>
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500">
-                  <th className="py-3 pl-4 pr-2 text-center whitespace-nowrap">No</th>
-                  <th className="py-3 px-3 whitespace-nowrap">NIS</th>
-                  <th className="py-3 px-3 whitespace-nowrap">Nama Siswa</th>
-                  {!isProctorOnly && <th className="py-3 px-3 whitespace-nowrap">Benar / Soal</th>}
-                  {!isProctorOnly && <th className="py-3 px-3 whitespace-nowrap">Nilai Akhir</th>}
-                  {!isProctorOnly && <th className="py-3 px-3 whitespace-nowrap">Ketuntasan</th>}
-                  <th className="py-3 px-3 whitespace-nowrap">Status</th>
-                  <th className="py-3 pl-3 pr-5 text-right whitespace-nowrap">Pelanggaran</th>
-                  {!isProctorOnly && <th className="py-3 pl-3 pr-5 text-right whitespace-nowrap no-print">Jawaban</th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
-                {!hasLoaded && loading ? (
-                  <tr>
-                    <td colSpan={isProctorOnly ? 5 : 9} className="py-12 text-center text-slate-500">
-                      {isProctorOnly ? 'Memuat status peserta...' : 'Memuat rekap nilai...'}
-                    </td>
-                  </tr>
-                ) : filteredRecords.length === 0 ? (
-                  <tr>
-                    <td colSpan={isProctorOnly ? 5 : 9} className="py-12 text-center text-slate-500">
-                      Tidak ada peserta yang sesuai dengan filter pada paket ujian ini.
-                    </td>
-                  </tr>
-                ) : (
-                  filteredRecords.map((r, idx) => {
-                    const isSubmitted = r.status === 'SUBMITTED' && r.score !== null;
-                    const isPassed = isSubmitted && Number(r.score) >= kkm;
-                    return (
-                      <tr key={r.nis} className="hover:bg-slate-50/80">
-                        <td className="py-3 pl-4 pr-2 text-center font-mono text-slate-500 tabular-nums whitespace-nowrap">
-                          {idx + 1}
-                        </td>
-                        <td className="py-3 px-3 font-mono font-semibold text-slate-900 tabular-nums whitespace-nowrap">
-                          {r.nis}
-                        </td>
-                        <td className="py-3 px-3 font-medium text-slate-900 truncate" title={r.name}>
-                          {r.name}
-                        </td>
-                        {!isProctorOnly && (
-                          <td className="py-3 px-3 font-mono text-slate-800 tabular-nums whitespace-nowrap">
+          {/* Mobile Card List (< md, hidden when printing) */}
+          <div className="md:hidden print:hidden divide-y divide-slate-100">
+            {!hasLoaded && loading ? (
+              <div className="py-12 px-4 text-center text-xs text-slate-500">
+                {isProctorOnly ? 'Memuat status peserta...' : 'Memuat rekap nilai...'}
+              </div>
+            ) : filteredRecords.length === 0 ? (
+              <div className="py-12 px-4 text-center text-xs text-slate-500">
+                Tidak ada peserta yang sesuai dengan filter pada paket ujian ini.
+              </div>
+            ) : (
+              filteredRecords.map((r, idx) => {
+                const isSubmitted = r.status === 'SUBMITTED' && r.score !== null;
+                const isPassed = isSubmitted && Number(r.score) >= kkm;
+                return (
+                  <div key={r.nis} className="p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="font-mono text-[11px] text-slate-400 tabular-nums shrink-0">
+                            #{idx + 1}
+                          </span>
+                          <span className="text-sm font-semibold text-slate-900 truncate" title={r.name}>
+                            {r.name}
+                          </span>
+                        </div>
+                        <div className="font-mono text-[11px] text-slate-500 tabular-nums mt-0.5">
+                          NIS: {r.nis}
+                        </div>
+                      </div>
+                      <div className="text-[11px] shrink-0">
+                        {r.status === 'SUBMITTED' && (
+                          <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
+                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> Selesai
+                          </span>
+                        )}
+                        {r.status === 'IN_PROGRESS' && (
+                          <span className="inline-flex items-center gap-1 font-semibold text-blue-700">
+                            <Clock className="w-3.5 h-3.5 shrink-0" /> Mengerjakan
+                          </span>
+                        )}
+                        {r.status === 'LOCKED_VIOLATION' && (
+                          <span className="inline-flex items-center gap-1 font-semibold text-red-700">
+                            <ShieldAlert className="w-3.5 h-3.5 shrink-0" /> Terkunci
+                          </span>
+                        )}
+                        {r.status === 'NOT_STARTED' && (
+                          <span className="inline-flex items-center gap-1 text-slate-500">
+                            <CircleDashed className="w-3.5 h-3.5 shrink-0" /> Belum Mulai
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {isProctorOnly ? (
+                      <div className="bg-slate-50 border border-slate-200/80 rounded-lg px-3 py-2 flex items-center justify-between text-xs">
+                        <span className="text-slate-500">Pelanggaran</span>
+                        <span className={`font-mono tabular-nums ${r.violation_count > 0 ? 'font-bold text-red-700' : 'text-slate-600'}`}>
+                          {r.violation_count}x
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-4 gap-2 bg-slate-50 border border-slate-200/80 rounded-lg px-2.5 py-2 text-center">
+                        <div>
+                          <div className="text-[10px] text-slate-400">Benar</div>
+                          <div className="font-mono text-[11px] font-semibold text-slate-800 tabular-nums mt-0.5">
                             {isSubmitted ? `${r.correct_count ?? 0}/${r.total_questions}` : `-/${r.total_questions}`}
-                          </td>
-                        )}
-                        {!isProctorOnly && (
-                          <td className="py-3 px-3 font-mono font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] text-slate-400">Nilai</div>
+                          <div className="font-mono text-xs font-bold text-slate-900 tabular-nums mt-0.5">
                             {isSubmitted ? r.score : '-'}
-                          </td>
-                        )}
-                        {!isProctorOnly && (
-                          <td className="py-3 px-3 whitespace-nowrap">
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] text-slate-400">Status</div>
+                          <div className="text-[11px] font-semibold mt-0.5">
                             {isSubmitted ? (
                               isPassed ? (
-                                <span className="font-semibold text-emerald-700">Tuntas</span>
+                                <span className="text-emerald-700">Tuntas</span>
                               ) : (
-                                <span className="font-semibold text-amber-700">Remedial</span>
+                                <span className="text-amber-700">Remedial</span>
                               )
                             ) : (
                               <span className="text-slate-400">—</span>
                             )}
-                          </td>
-                        )}
-                        <td className="py-3 px-3 whitespace-nowrap">
-                          {r.status === 'SUBMITTED' && (
-                            <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
-                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> Selesai
-                            </span>
-                          )}
-                          {r.status === 'IN_PROGRESS' && (
-                            <span className="inline-flex items-center gap-1.5 font-semibold text-blue-700">
-                              <Clock className="w-3.5 h-3.5 shrink-0" /> Mengerjakan
-                            </span>
-                          )}
-                          {r.status === 'LOCKED_VIOLATION' && (
-                            <span className="inline-flex items-center gap-1.5 font-semibold text-red-700">
-                              <ShieldAlert className="w-3.5 h-3.5 shrink-0" /> Terkunci
-                            </span>
-                          )}
-                          {r.status === 'NOT_STARTED' && (
-                            <span className="inline-flex items-center gap-1.5 text-slate-500">
-                              <CircleDashed className="w-3.5 h-3.5 shrink-0" /> Belum Mulai
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3 pl-3 pr-5 text-right font-mono tabular-nums whitespace-nowrap">
-                          <span className={r.violation_count > 0 ? 'font-bold text-red-700' : 'text-slate-500'}>
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] text-slate-400">Langgar</div>
+                          <div className={`font-mono text-[11px] tabular-nums mt-0.5 ${r.violation_count > 0 ? 'font-bold text-red-700' : 'text-slate-500'}`}>
                             {r.violation_count}x
-                          </span>
-                        </td>
-                        {!isProctorOnly && (
-                          <td className="py-3 pl-3 pr-5 text-right whitespace-nowrap no-print">
-                            {r.session_id ? (
-                              <button
-                                type="button"
-                                onClick={() => handleOpenReview(r.session_id!)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 hover:bg-blue-100 rounded-md cursor-pointer"
-                              >
-                                <Eye className="w-3 h-3 shrink-0" />
-                                Lihat
-                              </button>
-                            ) : (
-                              <span className="text-[11px] text-slate-400">—</span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {!isProctorOnly && r.session_id && (
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenReview(r.session_id!)}
+                          className="w-full inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 hover:bg-blue-100 rounded-lg cursor-pointer"
+                        >
+                          <Eye className="w-3.5 h-3.5 shrink-0" />
+                          Lihat Lembar Jawaban
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {/* Tablet & Desktop Table (md+ and print) */}
+          <div className="hidden md:block print:block">
+            <div className="flex xl:hidden items-center justify-between px-4 py-2 bg-slate-50/80 border-b border-slate-200 text-[11px] text-slate-500 no-print">
+              <span>Geser tabel ke samping untuk melihat detail nilai &amp; jawaban</span>
+              <span className="font-mono" aria-hidden="true">→</span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className={`w-full ${isProctorOnly ? 'min-w-[560px]' : 'min-w-[900px]'} xl:min-w-0 table-fixed text-left border-collapse`}>
+                <colgroup>
+                  <col className="w-[50px]" />
+                  <col className="w-[100px]" />
+                  <col />
+                  {!isProctorOnly && <col className="w-[105px]" />}
+                  {!isProctorOnly && <col className="w-[95px]" />}
+                  {!isProctorOnly && <col className="w-[105px]" />}
+                  <col className="w-[140px]" />
+                  <col className="w-[105px]" />
+                  {!isProctorOnly && <col className="w-[125px] no-print" />}
+                </colgroup>
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500">
+                    <th className="py-3 pl-4 pr-2 text-center whitespace-nowrap">No</th>
+                    <th className="py-3 px-3 whitespace-nowrap">NIS</th>
+                    <th className="py-3 px-3 whitespace-nowrap">Nama Siswa</th>
+                    {!isProctorOnly && <th className="py-3 px-3 whitespace-nowrap">Benar / Soal</th>}
+                    {!isProctorOnly && <th className="py-3 px-3 whitespace-nowrap">Nilai Akhir</th>}
+                    {!isProctorOnly && <th className="py-3 px-3 whitespace-nowrap">Ketuntasan</th>}
+                    <th className="py-3 px-3 whitespace-nowrap">Status</th>
+                    <th className="py-3 pl-3 pr-5 text-right whitespace-nowrap">Pelanggaran</th>
+                    {!isProctorOnly && <th className="py-3 pl-3 pr-5 text-right whitespace-nowrap no-print">Jawaban</th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-xs">
+                  {!hasLoaded && loading ? (
+                    <tr>
+                      <td colSpan={isProctorOnly ? 5 : 9} className="py-12 text-center text-slate-500">
+                        {isProctorOnly ? 'Memuat status peserta...' : 'Memuat rekap nilai...'}
+                      </td>
+                    </tr>
+                  ) : filteredRecords.length === 0 ? (
+                    <tr>
+                      <td colSpan={isProctorOnly ? 5 : 9} className="py-12 text-center text-slate-500">
+                        Tidak ada peserta yang sesuai dengan filter pada paket ujian ini.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredRecords.map((r, idx) => {
+                      const isSubmitted = r.status === 'SUBMITTED' && r.score !== null;
+                      const isPassed = isSubmitted && Number(r.score) >= kkm;
+                      return (
+                        <tr key={r.nis} className="hover:bg-slate-50/80">
+                          <td className="py-3 pl-4 pr-2 text-center font-mono text-slate-500 tabular-nums whitespace-nowrap">
+                            {idx + 1}
+                          </td>
+                          <td className="py-3 px-3 font-mono font-semibold text-slate-900 tabular-nums whitespace-nowrap">
+                            {r.nis}
+                          </td>
+                          <td className="py-3 px-3 font-medium text-slate-900 truncate" title={r.name}>
+                            {r.name}
+                          </td>
+                          {!isProctorOnly && (
+                            <td className="py-3 px-3 font-mono text-slate-800 tabular-nums whitespace-nowrap">
+                              {isSubmitted ? `${r.correct_count ?? 0}/${r.total_questions}` : `-/${r.total_questions}`}
+                            </td>
+                          )}
+                          {!isProctorOnly && (
+                            <td className="py-3 px-3 font-mono font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                              {isSubmitted ? r.score : '-'}
+                            </td>
+                          )}
+                          {!isProctorOnly && (
+                            <td className="py-3 px-3 whitespace-nowrap">
+                              {isSubmitted ? (
+                                isPassed ? (
+                                  <span className="font-semibold text-emerald-700">Tuntas</span>
+                                ) : (
+                                  <span className="font-semibold text-amber-700">Remedial</span>
+                                )
+                              ) : (
+                                <span className="text-slate-400">—</span>
+                              )}
+                            </td>
+                          )}
+                          <td className="py-3 px-3 whitespace-nowrap">
+                            {r.status === 'SUBMITTED' && (
+                              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
+                                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> Selesai
+                              </span>
+                            )}
+                            {r.status === 'IN_PROGRESS' && (
+                              <span className="inline-flex items-center gap-1.5 font-semibold text-blue-700">
+                                <Clock className="w-3.5 h-3.5 shrink-0" /> Mengerjakan
+                              </span>
+                            )}
+                            {r.status === 'LOCKED_VIOLATION' && (
+                              <span className="inline-flex items-center gap-1.5 font-semibold text-red-700">
+                                <ShieldAlert className="w-3.5 h-3.5 shrink-0" /> Terkunci
+                              </span>
+                            )}
+                            {r.status === 'NOT_STARTED' && (
+                              <span className="inline-flex items-center gap-1.5 text-slate-500">
+                                <CircleDashed className="w-3.5 h-3.5 shrink-0" /> Belum Mulai
+                              </span>
                             )}
                           </td>
-                        )}
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
+                          <td className="py-3 pl-3 pr-5 text-right font-mono tabular-nums whitespace-nowrap">
+                            <span className={r.violation_count > 0 ? 'font-bold text-red-700' : 'text-slate-500'}>
+                              {r.violation_count}x
+                            </span>
+                          </td>
+                          {!isProctorOnly && (
+                            <td className="py-3 pl-3 pr-5 text-right whitespace-nowrap no-print">
+                              {r.session_id ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenReview(r.session_id!)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 hover:bg-blue-100 rounded-md cursor-pointer"
+                                >
+                                  <Eye className="w-3 h-3 shrink-0" />
+                                  Lihat
+                                </button>
+                              ) : (
+                                <span className="text-[11px] text-slate-400">—</span>
+                              )}
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
@@ -781,86 +904,166 @@ export const GradeRecapView: React.FC<GradeRecapViewProps> = ({
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[820px] text-left border-collapse text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500">
-                    <th className="py-3 pl-5 pr-3 w-14">No.</th>
-                    <th className="py-3 px-3">Pertanyaan &amp; Kunci</th>
-                    <th className="py-3 px-3 w-48">Tingkat Penguasaan</th>
-                    <th className="py-3 px-3 w-36 text-center">Benar / Salah / Kosong</th>
-                    <th className="py-3 pl-3 pr-5 w-52">Distribusi Pilihan</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {questionAnalytics.map((q) => {
-                    const diff = getDifficultyBadge(q.correctRate, q.totalSubmitted);
-                    const optEntries = Object.entries(q.optionDistribution);
-                    return (
-                      <tr key={q.questionId} className="hover:bg-slate-50/70 align-top">
-                        <td className="py-3.5 pl-5 pr-3 font-mono font-bold text-slate-700 tabular-nums">
-                          #{q.number}
-                        </td>
-                        <td className="py-3.5 px-3">
-                          <div className="font-medium text-slate-900 line-clamp-2" title={q.questionText}>
-                            {q.questionText}
-                          </div>
-                          <div className="text-[11px] text-slate-500 mt-1 font-mono">
-                            Kunci: <strong className="text-emerald-700">{q.correctOption}</strong> · Bobot: {q.points} poin
-                          </div>
-                        </td>
-                        <td className="py-3.5 px-3">
-                          <div className="flex items-center justify-between text-[11px] mb-1">
-                            <span className="font-mono font-bold text-slate-900 tabular-nums">
-                              {q.totalSubmitted > 0 ? `${q.correctRate}%` : '—'}
-                            </span>
-                            <span className={`font-semibold ${diff.color}`}>{diff.label}</span>
-                          </div>
-                          <div className="w-full h-2 bg-slate-100 rounded overflow-hidden">
-                            <div
-                              className={`h-full transition-all ${
-                                q.correctRate >= 75
-                                  ? 'bg-emerald-600'
-                                  : q.correctRate >= 40
-                                    ? 'bg-blue-600'
-                                    : 'bg-red-600'
-                              }`}
-                              style={{ width: `${q.totalSubmitted > 0 ? q.correctRate : 0}%` }}
-                            />
-                          </div>
-                        </td>
-                        <td className="py-3.5 px-3 text-center font-mono tabular-nums whitespace-nowrap">
+            <>
+              {/* Mobile Card List (< md) */}
+              <div className="md:hidden divide-y divide-slate-100">
+                {questionAnalytics.map((q) => {
+                  const diff = getDifficultyBadge(q.correctRate, q.totalSubmitted);
+                  const optEntries = Object.entries(q.optionDistribution);
+                  return (
+                    <div key={q.questionId} className="p-4 space-y-3">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <div className="flex items-center gap-2 font-mono">
+                          <span className="font-bold text-slate-700 tabular-nums">#{q.number}</span>
+                          <span className="text-[11px] text-slate-500">
+                            Kunci: <strong className="text-emerald-700">{q.correctOption}</strong> · {q.points}p
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 text-[11px]">
+                          <span className="font-mono font-bold text-slate-900 tabular-nums">
+                            {q.totalSubmitted > 0 ? `${q.correctRate}%` : '—'}
+                          </span>
+                          <span className={`font-semibold ${diff.color}`}>{diff.label}</span>
+                        </div>
+                      </div>
+
+                      <div className="text-xs font-medium text-slate-900 line-clamp-3" title={q.questionText}>
+                        {q.questionText}
+                      </div>
+
+                      <div className="w-full h-2 bg-slate-100 rounded overflow-hidden">
+                        <div
+                          className={`h-full transition-all ${
+                            q.correctRate >= 75
+                              ? 'bg-emerald-600'
+                              : q.correctRate >= 40
+                                ? 'bg-blue-600'
+                                : 'bg-red-600'
+                          }`}
+                          style={{ width: `${q.totalSubmitted > 0 ? q.correctRate : 0}%` }}
+                        />
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <div className="font-mono tabular-nums">
+                          <span className="text-slate-500 mr-1">B/S/K:</span>
                           <span className="font-bold text-emerald-700">{q.correctCount}</span>
-                          <span className="text-slate-400"> / </span>
+                          <span className="text-slate-400">/</span>
                           <span className="font-bold text-red-700">{q.wrongCount}</span>
-                          <span className="text-slate-400"> / </span>
+                          <span className="text-slate-400">/</span>
                           <span className="text-slate-500">{q.blankCount}</span>
-                        </td>
-                        <td className="py-3.5 pl-3 pr-5">
-                          <div className="flex flex-wrap gap-1.5">
-                            {optEntries.map(([optKey, cnt]) => {
-                              const isKey = optKey === q.correctOption;
-                              return (
-                                <span
-                                  key={optKey}
-                                  className={`px-2 py-0.5 text-[11px] font-mono rounded border tabular-nums ${
-                                    isKey
-                                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800 font-bold'
-                                      : 'bg-slate-50 border-slate-200 text-slate-600'
-                                  }`}
-                                >
-                                  {optKey}:{cnt}
-                                </span>
-                              );
-                            })}
-                          </div>
-                        </td>
+                        </div>
+                        <div className="flex flex-wrap gap-1">
+                          {optEntries.map(([optKey, cnt]) => {
+                            const isKey = optKey === q.correctOption;
+                            return (
+                              <span
+                                key={optKey}
+                                className={`px-1.5 py-0.5 text-[10px] font-mono rounded border tabular-nums ${
+                                  isKey
+                                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800 font-bold'
+                                    : 'bg-slate-50 border-slate-200 text-slate-600'
+                                }`}
+                              >
+                                {optKey}:{cnt}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Tablet & Desktop Table (md+) */}
+              <div className="hidden md:block">
+                <div className="flex xl:hidden items-center justify-between px-4 py-2 bg-slate-50/80 border-b border-slate-200 text-[11px] text-slate-500">
+                  <span>Geser tabel ke samping untuk melihat statistik &amp; distribusi pilihan</span>
+                  <span className="font-mono" aria-hidden="true">→</span>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[820px] xl:min-w-0 text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-500">
+                        <th className="py-3 pl-5 pr-3 w-14">No.</th>
+                        <th className="py-3 px-3">Pertanyaan &amp; Kunci</th>
+                        <th className="py-3 px-3 w-48">Tingkat Penguasaan</th>
+                        <th className="py-3 px-3 w-36 text-center">Benar / Salah / Kosong</th>
+                        <th className="py-3 pl-3 pr-5 w-52">Distribusi Pilihan</th>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {questionAnalytics.map((q) => {
+                        const diff = getDifficultyBadge(q.correctRate, q.totalSubmitted);
+                        const optEntries = Object.entries(q.optionDistribution);
+                        return (
+                          <tr key={q.questionId} className="hover:bg-slate-50/70 align-top">
+                            <td className="py-3.5 pl-5 pr-3 font-mono font-bold text-slate-700 tabular-nums">
+                              #{q.number}
+                            </td>
+                            <td className="py-3.5 px-3">
+                              <div className="font-medium text-slate-900 line-clamp-2" title={q.questionText}>
+                                {q.questionText}
+                              </div>
+                              <div className="text-[11px] text-slate-500 mt-1 font-mono">
+                                Kunci: <strong className="text-emerald-700">{q.correctOption}</strong> · Bobot: {q.points} poin
+                              </div>
+                            </td>
+                            <td className="py-3.5 px-3">
+                              <div className="flex items-center justify-between text-[11px] mb-1">
+                                <span className="font-mono font-bold text-slate-900 tabular-nums">
+                                  {q.totalSubmitted > 0 ? `${q.correctRate}%` : '—'}
+                                </span>
+                                <span className={`font-semibold ${diff.color}`}>{diff.label}</span>
+                              </div>
+                              <div className="w-full h-2 bg-slate-100 rounded overflow-hidden">
+                                <div
+                                  className={`h-full transition-all ${
+                                    q.correctRate >= 75
+                                      ? 'bg-emerald-600'
+                                      : q.correctRate >= 40
+                                        ? 'bg-blue-600'
+                                        : 'bg-red-600'
+                                  }`}
+                                  style={{ width: `${q.totalSubmitted > 0 ? q.correctRate : 0}%` }}
+                                />
+                              </div>
+                            </td>
+                            <td className="py-3.5 px-3 text-center font-mono tabular-nums whitespace-nowrap">
+                              <span className="font-bold text-emerald-700">{q.correctCount}</span>
+                              <span className="text-slate-400"> / </span>
+                              <span className="font-bold text-red-700">{q.wrongCount}</span>
+                              <span className="text-slate-400"> / </span>
+                              <span className="text-slate-500">{q.blankCount}</span>
+                            </td>
+                            <td className="py-3.5 pl-3 pr-5">
+                              <div className="flex flex-wrap gap-1.5">
+                                {optEntries.map(([optKey, cnt]) => {
+                                  const isKey = optKey === q.correctOption;
+                                  return (
+                                    <span
+                                      key={optKey}
+                                      className={`px-2 py-0.5 text-[11px] font-mono rounded border tabular-nums ${
+                                        isKey
+                                          ? 'bg-emerald-50 border-emerald-200 text-emerald-800 font-bold'
+                                          : 'bg-slate-50 border-slate-200 text-slate-600'
+                                      }`}
+                                    >
+                                      {optKey}:{cnt}
+                                    </span>
+                                  );
+                                })}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
           )}
         </div>
       )}
