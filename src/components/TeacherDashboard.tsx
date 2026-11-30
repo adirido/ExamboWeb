@@ -259,7 +259,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
             </div>
           </div>
 
-          <nav className="p-3 space-y-1 overflow-x-hidden" aria-label="Menu utama dasbor">
+          <nav className="p-3 space-y-1 overflow-x-hidden" aria-label="Menu utama dashboard">
             {navItems.map((item) => {
               const active = activeTab === item.id;
               return (
@@ -368,7 +368,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
             >
               <Menu className="w-5 h-5" aria-hidden="true" />
             </button>
-            <span className="font-semibold text-slate-500 whitespace-nowrap shrink-0 hidden sm:inline">Dasbor Guru</span>
+            <span className="font-semibold text-slate-500 whitespace-nowrap shrink-0 hidden sm:inline">Dashboard Guru</span>
             <span className="text-slate-300 hidden sm:inline shrink-0" aria-hidden="true">/</span>
             <span className="font-display font-bold text-slate-900 truncate whitespace-nowrap">{TAB_LABELS[activeTab]}</span>
           </div>

@@ -579,8 +579,8 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
               className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-2 text-xs font-semibold text-slate-700 border border-slate-300 rounded-lg hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden sm:inline">{simulatorMode ? 'Kembali ke Dasbor Guru' : 'Login Guru'}</span>
-              <span className="sm:hidden">{simulatorMode ? 'Dasbor' : 'Login Guru'}</span>
+              <span className="hidden sm:inline">{simulatorMode ? 'Kembali ke Dashboard Guru' : 'Login Guru'}</span>
+              <span className="sm:hidden">{simulatorMode ? 'Dashboard' : 'Login Guru'}</span>
             </button>
           </div>
         </header>
@@ -821,7 +821,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                 onClick={onBackToTeacher}
                 className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 cursor-pointer"
               >
-                Kembali ke Dasbor Guru
+                Kembali ke Dashboard Guru
               </button>
             )}
           </div>
@@ -840,7 +840,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
           <ShieldAlert className="w-12 h-12 text-red-700 mx-auto mb-4" />
           <h1 className="font-display text-xl font-bold text-slate-900">Sesi Ujian Terkunci</h1>
           <p className="text-sm text-slate-600 mt-2 leading-relaxed">
-            Sistem mendeteksi pelanggaran berulang ({examData.violationCount}/{examData.maxViolationsAllowed}). Hubungi guru atau pengawas untuk melakukan <strong className="text-slate-900">Buka Kunci Sesi</strong> dari Dasbor Live Monitoring.
+            Sistem mendeteksi pelanggaran berulang ({examData.violationCount}/{examData.maxViolationsAllowed}). Hubungi guru atau pengawas untuk melakukan <strong className="text-slate-900">Buka Kunci Sesi</strong> dari Dashboard Live Monitoring.
           </p>
 
           <div className="mt-6 p-4 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-600 space-y-1">
@@ -863,7 +863,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
                 onClick={onBackToTeacher}
                 className="px-4 py-2 text-xs font-semibold text-slate-700 border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer"
               >
-                Ke Dasbor Guru
+                Ke Dashboard Guru
               </button>
             )}
           </div>
@@ -931,7 +931,7 @@ export const StudentExamPortal: React.FC<StudentExamPortalProps> = ({
               onClick={onBackToTeacher}
               className="px-3 py-1.5 text-xs font-medium text-slate-600 border border-slate-300 rounded-lg hover:bg-slate-50 whitespace-nowrap cursor-pointer"
             >
-              Dasbor Guru
+              Dashboard Guru
             </button>
           )}
         </div>
