@@ -13,6 +13,12 @@ import {
   Smartphone,
   CheckSquare,
   X,
+  Eye,
+  EyeOff,
+  Copy,
+  Check,
+  Maximize2,
+  ExternalLink,
 } from 'lucide-react';
 import { teacherApi } from '../api';
 import { isSupabaseMode } from '../lib/supabase';
@@ -26,6 +32,7 @@ interface LiveMonitoringViewProps {
   packages: ExamPackage[];
   selectedPackageId: number | null;
   onSelectPackage: (id: number) => void;
+  standaloneMode?: boolean;
 }
 
 type PendingSessionAction = {
@@ -51,6 +58,7 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
   packages,
   selectedPackageId,
   onSelectPackage,
+  standaloneMode = false,
 }) => {
   const activePkgId = selectedPackageId || packages[0]?.id || null;
   const activePkg = packages.find((p) => p.id === activePkgId) || null;
@@ -63,6 +71,9 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
   const [busySessionId, setBusySessionId] = useState<number | null>(null);
   const [confirmRotateToken, setConfirmRotateToken] = useState(false);
   const [rotatingToken, setRotatingToken] = useState(false);
+  const [showToken, setShowToken] = useState(false);
+  const [copiedToken, setCopiedToken] = useState(false);
+  const [showTokenModal, setShowTokenModal] = useState(false);
   const [pendingAction, setPendingAction] = useState<PendingSessionAction | null>(null);
   const toast = useToast();
   const [searchQuery, setSearchQuery] = useState('');
@@ -96,6 +107,9 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
     if (!activePkgId) return;
     setPendingAction(null);
     setConfirmRotateToken(false);
+    setShowToken(false);
+    setShowTokenModal(false);
+    setCopiedToken(false);
     fetchMonitoring(activePkgId);
 
     const pollInterval = setInterval(() => {
@@ -142,25 +156,27 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
   }, [activePkgId]);
 
   useBackOverlay(
-    Boolean(pendingAction || confirmRotateToken),
+    Boolean(pendingAction || confirmRotateToken || showTokenModal),
     () => {
       setPendingAction(null);
       setConfirmRotateToken(false);
+      setShowTokenModal(false);
     },
     busySessionId === null && !rotatingToken
   );
 
   useEffect(() => {
-    if (!pendingAction && !confirmRotateToken) return;
+    if (!pendingAction && !confirmRotateToken && !showTokenModal) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && busySessionId === null && !rotatingToken) {
         setPendingAction(null);
         setConfirmRotateToken(false);
+        setShowTokenModal(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [pendingAction, confirmRotateToken, busySessionId, rotatingToken]);
+  }, [pendingAction, confirmRotateToken, showTokenModal, busySessionId, rotatingToken]);
 
   async function handleUnlock(student: MonitoringStudentRow) {
     if (!student.sessionId || !activePkgId || busySessionId !== null) return;
@@ -221,6 +237,19 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
       toast.error(err instanceof Error ? err.message : 'Gagal merotasi token.');
     } finally {
       setRotatingToken(false);
+    }
+  }
+
+  async function handleCopyExamToken() {
+    const code = data?.package.currentToken;
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedToken(true);
+      toast.success(`Token ${code} berhasil disalin.`);
+      window.setTimeout(() => setCopiedToken(false), 1800);
+    } catch {
+      toast.error('Gagal menyalin token ke clipboard.');
     }
   }
 
@@ -313,12 +342,50 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
             </button>
 
             {data && (
-              <div className="flex flex-wrap items-center gap-2 max-w-full min-w-0 px-3 py-1.5 min-h-[38px] sm:min-h-0 bg-slate-100 rounded-lg text-xs">
+              <div className="flex flex-wrap items-center gap-1.5 max-w-full min-w-0 px-3 py-1.5 min-h-[38px] sm:min-h-0 bg-slate-100 rounded-lg text-xs">
                 <span className="text-slate-500">Token:</span>
-                <span className="font-mono font-bold text-slate-900">{data.package.currentToken}</span>
+                <span className="font-mono font-bold text-slate-900 tracking-wider tabular-nums min-w-[56px] text-center">
+                  {showToken ? data.package.currentToken : '••••••'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowToken((prev) => !prev)}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[11px] font-semibold text-blue-700 hover:bg-blue-100/70 rounded transition-colors cursor-pointer"
+                  title={showToken ? 'Sembunyikan token ujian' : 'Tampilkan token ujian'}
+                  aria-label={showToken ? 'Sembunyikan token ujian' : 'Tampilkan token ujian'}
+                >
+                  {showToken ? <EyeOff className="w-3.5 h-3.5 shrink-0" /> : <Eye className="w-3.5 h-3.5 shrink-0" />}
+                  <span>{showToken ? 'Tutup' : 'Tampilkan'}</span>
+                </button>
+                {showToken && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleCopyExamToken}
+                      className="p-1 text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 rounded transition-colors cursor-pointer"
+                      title="Salin token ujian"
+                      aria-label="Salin token ujian"
+                    >
+                      {copiedToken ? (
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowTokenModal(true)}
+                      className="p-1 text-slate-500 hover:text-blue-700 hover:bg-blue-100/70 rounded transition-colors cursor-pointer"
+                      title="Perbesar tampilan token"
+                      aria-label="Perbesar tampilan token"
+                    >
+                      <Maximize2 className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                )}
                 {!isProctorOnly && (
                   confirmRotateToken ? (
-                    <div className="inline-flex items-center gap-1.5 ml-1">
+                    <div className="inline-flex items-center gap-1.5 ml-1 pl-1.5 border-l border-slate-300">
                       <span className="text-[11px] font-semibold text-amber-800">Rotasi?</span>
                       <button
                         type="button"
@@ -341,14 +408,28 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setConfirmRotateToken(true)}
-                      className="text-blue-700 hover:text-blue-900 font-semibold ml-1 cursor-pointer"
+                      className="p-1 text-blue-700 hover:text-blue-900 hover:bg-blue-100/70 rounded ml-0.5 cursor-pointer"
                       title="Acak / Rotate Token"
+                      aria-label="Acak / Rotate Token"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
                     </button>
                   )
                 )}
               </div>
+            )}
+
+            {!standaloneMode && (
+              <a
+                href={`#/monitoring${activePkgId ? `?packageId=${activePkgId}` : ''}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-0 px-3 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap shrink-0"
+                title="Buka tampilan fokus Live Monitoring di tab baru tanpa sidebar dengan Log Pelanggaran di kanan"
+              >
+                <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Buka di Tab Baru</span>
+              </a>
             )}
           </div>
         </div>
@@ -443,9 +524,13 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
         </div>
       )}
 
-      <div className="space-y-6">
-        {/* Student Live Status Table (Full Width) */}
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <div className={standaloneMode ? 'grid grid-cols-1 lg:grid-cols-12 gap-5 items-start' : 'space-y-6'}>
+        {/* Student Live Status Table */}
+        <div
+          className={`${
+            standaloneMode ? 'lg:col-span-8 xl:col-span-9' : ''
+          } bg-white border border-slate-200 rounded-xl overflow-hidden`}
+        >
           <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="font-display text-sm font-bold text-slate-900">
@@ -929,8 +1014,12 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
           </div>
         </div>
 
-        {/* Recent Violation Event Log (Below Table) */}
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col">
+        {/* Recent Violation Event Log (Right column in standalone mode, below table in dashboard mode) */}
+        <div
+          className={`${
+            standaloneMode ? 'lg:col-span-4 xl:col-span-3 lg:sticky lg:top-4' : ''
+          } bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col`}
+        >
           <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-display text-sm font-bold text-slate-900">
@@ -947,10 +1036,25 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
             </div>
           </div>
 
-          <div className="max-h-[340px] overflow-y-auto">
+          <div className={standaloneMode ? 'max-h-[70vh] overflow-y-auto' : 'max-h-[340px] overflow-y-auto'}>
             {!data || data.recentViolations.length === 0 ? (
               <div className="p-6 text-center text-xs text-slate-500">
                 Belum ada catatan pelanggaran pada paket ujian ini.
+              </div>
+            ) : standaloneMode ? (
+              <div className="divide-y divide-slate-100">
+                {data.recentViolations.map((v) => (
+                  <div key={v.id} className="p-3.5 bg-white space-y-1">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-slate-900 truncate">{v.student_name}</span>
+                      <span className="font-mono text-[11px] text-slate-500 tabular-nums shrink-0">
+                        {formatTime(v.created_at)}
+                      </span>
+                    </div>
+                    <div className="text-[11px] font-mono font-semibold text-red-700">{v.violation_type}</div>
+                    <p className="text-xs text-slate-600">{v.detail}</p>
+                  </div>
+                ))}
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:gap-px bg-slate-100">
@@ -969,6 +1073,67 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Large Token Display Modal */}
+      {showTokenModal && data && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setShowTokenModal(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Token Masuk Ujian"
+            className="bg-white border border-slate-200 rounded-2xl w-full max-w-md p-6 shadow-xl text-center space-y-4"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="text-left min-w-0">
+                <h3 className="font-display text-base font-bold text-slate-900">Token Masuk Ujian</h3>
+                <p className="text-xs text-slate-500 truncate mt-0.5">
+                  {data.package.title} ({data.package.className})
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowTokenModal(false)}
+                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 cursor-pointer shrink-0"
+                aria-label="Tutup tampilan token"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="py-6 px-4 bg-slate-50 border border-slate-200 rounded-xl">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2">
+                Kode Token Aktif
+              </div>
+              <div className="font-mono text-4xl sm:text-5xl font-bold tracking-[0.22em] text-blue-700 select-all">
+                {data.package.currentToken}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={handleCopyExamToken}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer"
+              >
+                {copiedToken ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedToken ? 'Tersalin' : 'Salin Token'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowTokenModal(false)}
+                className="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

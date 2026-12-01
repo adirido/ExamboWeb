@@ -45,6 +45,9 @@ type DashboardTab = 'packages' | 'monitoring' | 'questions' | 'students' | 'reca
 interface TeacherDashboardProps {
   token: string;
   teacher: TeacherProfile;
+  standaloneMonitoring?: boolean;
+  standalonePackageId?: number | null;
+  onExitStandaloneMonitoring?: () => void;
   onLogout: (reason?: string) => void;
   onTokenRefresh: (newToken: string, profile?: TeacherProfile) => void;
   onOpenStudentPortal: () => void;
@@ -124,19 +127,26 @@ function readStoredDashboardState(role: 'ADMIN' | 'TEACHER'): {
 export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
   token,
   teacher,
+  standaloneMonitoring = false,
+  standalonePackageId = null,
+  onExitStandaloneMonitoring,
   onLogout,
   onTokenRefresh,
   onOpenStudentPortal,
 }) => {
   const toast = useToast();
   const [initialUi] = useState(() => readStoredDashboardState(teacher.role));
-  const [activeTab, setActiveTab] = useState<DashboardTab>(() => initialUi.tab);
+  const [activeTab, setActiveTab] = useState<DashboardTab>(() =>
+    standaloneMonitoring ? 'monitoring' : initialUi.tab
+  );
   const [packages, setPackages] = useState<ExamPackage[]>([]);
   const [assignments, setAssignments] = useState<TeacherAssignment[]>([]);
   const [subjects, setSubjects] = useState<SubjectItem[]>([]);
   const [classes, setClasses] = useState<ClassItem[]>([]);
   const [proctorTeachers, setProctorTeachers] = useState<ProctorOption[]>([]);
-  const [selectedPackageId, setSelectedPackageId] = useState<number | null>(() => initialUi.packageId);
+  const [selectedPackageId, setSelectedPackageId] = useState<number | null>(() =>
+    standaloneMonitoring && standalonePackageId ? standalonePackageId : initialUi.packageId
+  );
   const [loading, setLoading] = useState(true);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
@@ -164,6 +174,13 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
   }, [activeTab, selectedPackageId]);
 
   useEffect(() => {
+    if (standaloneMonitoring) {
+      setActiveTab('monitoring');
+      if (standalonePackageId && packages.some((p) => p.id === standalonePackageId)) {
+        setSelectedPackageId(standalonePackageId);
+      }
+      return;
+    }
     const hashTab = parseDashboardTabFromHash(teacher.role);
     const resolvedTab = hashTab ?? activeTab;
     const targetHash = getDashboardHash(resolvedTab);
@@ -177,7 +194,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
     if (hashTab && hashTab !== activeTab) {
       setActiveTab(hashTab);
     }
-  }, [teacher.role]);
+  }, [teacher.role, standaloneMonitoring, standalonePackageId]);
 
   useEffect(() => {
     function syncTabFromHash() {
@@ -319,6 +336,13 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
       setProctorTeachers(ctx.teachers || []);
       setPackages(pkgRes.packages);
       setSelectedPackageId((prev) => {
+        if (
+          standaloneMonitoring &&
+          standalonePackageId &&
+          pkgRes.packages.some((p) => p.id === standalonePackageId)
+        ) {
+          return standalonePackageId;
+        }
         if (prev && pkgRes.packages.some((p) => p.id === prev)) return prev;
         return pkgRes.packages[0]?.id ?? null;
       });
@@ -468,6 +492,78 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
           </button>
         </div>
       </>
+    );
+  }
+
+  if (standaloneMonitoring) {
+    return (
+      <div className="min-h-dvh bg-slate-50 flex flex-col">
+        <header className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <ShieldCheck className="w-5 h-5 text-blue-700 shrink-0" aria-hidden="true" />
+            <span className="font-display text-base font-bold tracking-tight text-slate-900 whitespace-nowrap">
+              ExamFlow Pro
+            </span>
+            <span className="text-slate-300 hidden sm:inline shrink-0" aria-hidden="true">/</span>
+            <span className="text-xs sm:text-sm font-semibold text-blue-700 truncate">
+              Live Monitoring Fokus
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div className="hidden md:flex items-center gap-2 text-xs text-slate-600 pr-2 border-r border-slate-200">
+              <span className="font-semibold text-slate-900">{teacher.name}</span>
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                ({teacher.role === 'ADMIN' ? 'Admin' : 'Guru'})
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={onExitStandaloneMonitoring}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <Layers className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">Dashboard Guru</span>
+              <span className="sm:hidden">Dashboard</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onLogout()}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+              title="Keluar Akun"
+            >
+              <LogOut className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">Keluar</span>
+            </button>
+          </div>
+        </header>
+
+        <main className="flex-1 p-4 sm:p-5 lg:p-6">
+          <div className="max-w-[1600px] w-full mx-auto">
+            {loading ? (
+              <div className="bg-white border border-slate-200 rounded-xl p-10 space-y-4">
+                <div className="h-6 bg-slate-100 rounded w-1/4 animate-pulse" />
+                <div className="h-32 bg-slate-100 rounded w-full animate-pulse" />
+              </div>
+            ) : (
+              <LiveMonitoringView
+                token={token}
+                packages={packages}
+                selectedPackageId={selectedPackageId}
+                onSelectPackage={(pkgId) => {
+                  setSelectedPackageId(pkgId);
+                  window.history.replaceState(
+                    buildNonOverlayState(window.history.state),
+                    '',
+                    `#/monitoring?packageId=${pkgId}`
+                  );
+                }}
+                standaloneMode={true}
+              />
+            )}
+          </div>
+        </main>
+      </div>
     );
   }
 

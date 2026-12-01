@@ -9,6 +9,8 @@ import type { StudentExamRouteParams, TeacherProfile } from './types';
 function parseRouteFromLocation(): {
   mode: 'teacher' | 'student';
   studentParams: StudentExamRouteParams;
+  standaloneMonitoring: boolean;
+  standalonePackageId: number | null;
 } {
   const rawHash = window.location.hash || '';
   const withoutHash = rawHash.startsWith('#') ? rawHash.slice(1) : rawHash;
@@ -22,16 +24,24 @@ function parseRouteFromLocation(): {
   const rawNis = hashParams.get('nis') ?? searchParams.get('nis') ?? '';
   const rawPin = hashParams.get('pin') ?? searchParams.get('pin') ?? '';
   const rawSim = hashParams.get('sim') ?? searchParams.get('sim') ?? '';
+  const rawPackageId = hashParams.get('packageId') ?? searchParams.get('packageId') ?? '';
 
   const token = rawToken.trim().toUpperCase() || undefined;
   const nis = rawNis.trim() || undefined;
   const pin = rawPin.trim() || undefined;
   const isSimulator = rawSim === '1' || rawSim.toLowerCase() === 'true';
+  const parsedPackageId = Number(rawPackageId);
+  const standalonePackageId =
+    Number.isFinite(parsedPackageId) && parsedPackageId > 0 ? parsedPackageId : null;
 
   const isStudentRoute =
     normalizedPath === 'exam' ||
     normalizedPath.startsWith('exam/') ||
     Boolean(token);
+
+  const standaloneMonitoring =
+    !isStudentRoute &&
+    (normalizedPath === 'monitoring' || normalizedPath.startsWith('monitoring/'));
 
   return {
     mode: isStudentRoute ? 'student' : 'teacher',
@@ -42,6 +52,8 @@ function parseRouteFromLocation(): {
       hasExplicitParams: Boolean(token || nis || pin),
       isSimulator,
     },
+    standaloneMonitoring,
+    standalonePackageId,
   };
 }
 
@@ -61,10 +73,9 @@ function parseTeacherTokenExp(token: string): number | null {
   }
 }
 
-function readStoredTeacherSession(): { token: string; profile: TeacherProfile } | null {
+function parseStoredSessionPayload(raw: string | null): { token: string; profile: TeacherProfile } | null {
+  if (!raw) return null;
   try {
-    const raw = window.sessionStorage.getItem(TEACHER_SESSION_KEY);
-    if (!raw) return null;
     const parsed = JSON.parse(raw) as { token?: unknown; profile?: TeacherProfile };
     if (
       typeof parsed?.token === 'string' &&
@@ -75,10 +86,35 @@ function readStoredTeacherSession(): { token: string; profile: TeacherProfile } 
     ) {
       const exp = parseTeacherTokenExp(parsed.token);
       if (exp !== null && exp <= Date.now()) {
-        window.sessionStorage.removeItem(TEACHER_SESSION_KEY);
         return null;
       }
       return { token: parsed.token, profile: parsed.profile };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function readStoredTeacherSession(): { token: string; profile: TeacherProfile } | null {
+  try {
+    const localRaw = window.localStorage.getItem(TEACHER_SESSION_KEY);
+    const fromLocal = parseStoredSessionPayload(localRaw);
+    if (fromLocal) return fromLocal;
+    if (localRaw) {
+      window.localStorage.removeItem(TEACHER_SESSION_KEY);
+    }
+
+    // One-time migration fallback from legacy sessionStorage
+    const legacyRaw = window.sessionStorage.getItem(TEACHER_SESSION_KEY);
+    const fromLegacy = parseStoredSessionPayload(legacyRaw);
+    if (fromLegacy) {
+      window.localStorage.setItem(TEACHER_SESSION_KEY, JSON.stringify(fromLegacy));
+      window.sessionStorage.removeItem(TEACHER_SESSION_KEY);
+      return fromLegacy;
+    }
+    if (legacyRaw) {
+      window.sessionStorage.removeItem(TEACHER_SESSION_KEY);
     }
     return null;
   } catch {
@@ -132,9 +168,14 @@ export default function App() {
     setRouteState(parseRouteFromLocation());
   }
 
+  function exitStandaloneMonitoring() {
+    window.location.hash = '#/dashboard/monitoring';
+    setRouteState(parseRouteFromLocation());
+  }
+
   function handleTeacherLogin(token: string, profile: TeacherProfile) {
     try {
-      window.sessionStorage.setItem(TEACHER_SESSION_KEY, JSON.stringify({ token, profile }));
+      window.localStorage.setItem(TEACHER_SESSION_KEY, JSON.stringify({ token, profile }));
     } catch {
       // Ignore storage quota errors
     }
@@ -148,7 +189,7 @@ export default function App() {
       const nextProfile = updatedProfile ?? teacherProfile;
       if (!nextProfile) return;
       try {
-        window.sessionStorage.setItem(
+        window.localStorage.setItem(
           TEACHER_SESSION_KEY,
           JSON.stringify({ token: newToken, profile: nextProfile })
         );
@@ -165,17 +206,47 @@ export default function App() {
 
   const handleTeacherLogout = useCallback((reason?: string) => {
     try {
+      window.localStorage.removeItem(TEACHER_SESSION_KEY);
       window.sessionStorage.removeItem(TEACHER_SESSION_KEY);
       window.sessionStorage.removeItem('examflow_dashboard_state');
     } catch {
       // Ignore storage access errors
     }
-    if (window.location.hash.toLowerCase().startsWith('#/dashboard')) {
+    const lowerHash = window.location.hash.toLowerCase();
+    if (lowerHash.startsWith('#/dashboard') || lowerHash.startsWith('#/monitoring')) {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      setRouteState(parseRouteFromLocation());
     }
     setTeacherToken(null);
     setTeacherProfile(null);
     setLogoutNotice(reason || null);
+  }, []);
+
+  // Cross-tab teacher session sync (login, token refresh, logout)
+  useEffect(() => {
+    function handleStorageSync(e: StorageEvent) {
+      if (e.key !== null && e.key !== TEACHER_SESSION_KEY) return;
+      const synced = parseStoredSessionPayload(e.newValue);
+      if (!synced) {
+        if (activeTokenRef.current) {
+          try {
+            window.sessionStorage.removeItem('examflow_dashboard_state');
+          } catch {
+            // ignore
+          }
+          setTeacherToken(null);
+          setTeacherProfile(null);
+          setLogoutNotice('Sesi Anda telah diakhiri dari tab atau perangkat lain.');
+        }
+        return;
+      }
+      setLogoutNotice(null);
+      setTeacherToken(synced.token);
+      setTeacherProfile(synced.profile);
+    }
+
+    window.addEventListener('storage', handleStorageSync);
+    return () => window.removeEventListener('storage', handleStorageSync);
   }, []);
 
   useEffect(() => {
@@ -235,6 +306,9 @@ export default function App() {
         <TeacherDashboard
           token={teacherToken}
           teacher={teacherProfile}
+          standaloneMonitoring={routeState.standaloneMonitoring}
+          standalonePackageId={routeState.standalonePackageId}
+          onExitStandaloneMonitoring={exitStandaloneMonitoring}
           onLogout={handleTeacherLogout}
           onTokenRefresh={handleTeacherTokenRefresh}
           onOpenStudentPortal={() => openStudentPortal(true)}
