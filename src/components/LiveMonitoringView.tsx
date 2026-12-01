@@ -332,13 +332,20 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
           )}
         </div>
 
-        <div className="flex flex-wrap xl:flex-nowrap items-center justify-between gap-2.5 xl:gap-2 pt-3 border-t border-slate-100">
-          <div className="w-full xl:w-auto xl:flex-1 min-w-0 flex items-center gap-2">
+        <div className="flex flex-wrap xl:flex-nowrap items-center xl:items-end justify-between gap-2.5 xl:gap-2 pt-3 border-t border-slate-100">
+          <div className="w-full xl:w-auto xl:flex-1 min-w-0 flex flex-col gap-1">
+            <label
+              htmlFor="monitoring-package-select"
+              className="text-[11px] font-semibold text-slate-600"
+            >
+              Pilih Paket Ujian
+            </label>
             <select
+              id="monitoring-package-select"
               aria-label="Pilih Paket Ujian Dipantau"
               value={activePkgId || ''}
               onChange={(e) => onSelectPackage(Number(e.target.value))}
-              className="w-full sm:flex-1 sm:min-w-[220px] sm:max-w-[380px] px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-800 truncate"
+              className="w-full sm:min-w-[220px] sm:max-w-[380px] px-3 py-2 text-xs font-medium bg-white border border-slate-300 rounded-lg text-slate-800 truncate"
             >
               {packages.map((p) => (
                 <option key={p.id} value={p.id}>
