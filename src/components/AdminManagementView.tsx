@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { teacherApi } from '../api';
 import { useToast } from './ToastProvider';
+import { ConfirmModal } from './ConfirmModal';
 import { useBackOverlay } from '../hooks/useBackOverlay';
 import { handleUppercaseChange } from '../utils/inputHelpers';
 import type {
@@ -69,7 +70,14 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
   const [roleFilter, setRoleFilter] = useState<'ALL' | 'ADMIN' | 'TEACHER'>('ALL');
   const [deleteTargetTeacher, setDeleteTargetTeacher] = useState<TeacherAccountRecord | null>(null);
   const [busyTeacherId, setBusyTeacherId] = useState<number | null>(null);
-  const [confirmRemoveAssignId, setConfirmRemoveAssignId] = useState<number | null>(null);
+  const [deleteTargetAssignment, setDeleteTargetAssignment] = useState<{
+    id: number;
+    teacherName: string;
+    teacherNip: string;
+    subjectCode: string;
+    subjectName: string;
+    className: string;
+  } | null>(null);
   const [busyAssignId, setBusyAssignId] = useState<number | null>(null);
   const [revealedPasswordIds, setRevealedPasswordIds] = useState<Record<number, boolean>>({});
 
@@ -190,6 +198,7 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
     showSubjectModal ||
     showClassModal ||
     Boolean(deleteTargetTeacher) ||
+    Boolean(deleteTargetAssignment) ||
     Boolean(deleteTargetSubject) ||
     Boolean(deleteTargetClass);
   const modalBusy =
@@ -199,6 +208,7 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
     savingSubject ||
     savingClass ||
     busyTeacherId !== null ||
+    busyAssignId !== null ||
     busySubjectId !== null ||
     busyClassId !== null;
 
@@ -232,6 +242,10 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
       setDeleteTargetTeacher(null);
       return;
     }
+    if (deleteTargetAssignment) {
+      setDeleteTargetAssignment(null);
+      return;
+    }
     if (deleteTargetSubject) {
       setDeleteTargetSubject(null);
       return;
@@ -244,16 +258,10 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
   useBackOverlay(anyModalOpen, closeTopModal, !modalBusy);
 
   useEffect(() => {
-    const anyInlineConfirm = confirmRemoveAssignId !== null;
-    if (!anyModalOpen && !anyInlineConfirm) return;
+    if (!anyModalOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (modalBusy) return;
-        if (anyModalOpen) {
-          closeTopModal();
-          return;
-        }
-        setConfirmRemoveAssignId(null);
+        closeTopModal();
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -267,10 +275,10 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
     showSubjectModal,
     showClassModal,
     deleteTargetTeacher,
+    deleteTargetAssignment,
     deleteTargetSubject,
     deleteTargetClass,
     modalBusy,
-    confirmRemoveAssignId,
   ]);
 
   // --- Teacher CRUD Handlers ---
@@ -422,7 +430,7 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
     setBusyAssignId(assignmentId);
     try {
       await teacherApi.deleteTeacherAssignment(token, assignmentId);
-      setConfirmRemoveAssignId(null);
+      setDeleteTargetAssignment(null);
       toast.success('Penugasan mapel/kelas berhasil dihapus.');
       await loadTeachers();
       await onContextChanged();
@@ -932,36 +940,24 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
                                   <span>
                                     {a.subject_code} · {a.class_name}
                                   </span>
-                                  {confirmRemoveAssignId === a.id ? (
-                                    <span className="inline-flex items-center gap-1 ml-1 pl-1 border-l border-slate-300">
-                                      <button
-                                        type="button"
-                                        disabled={busyAssignId === a.id}
-                                        onClick={() => handleRemoveAssignment(a.id)}
-                                        className="px-1.5 py-0.5 text-[10px] font-bold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 rounded cursor-pointer"
-                                      >
-                                        {busyAssignId === a.id ? '...' : 'Hapus'}
-                                      </button>
-                                      <button
-                                        type="button"
-                                        disabled={busyAssignId === a.id}
-                                        onClick={() => setConfirmRemoveAssignId(null)}
-                                        className="px-1 py-0.5 text-[10px] font-medium text-slate-600 hover:text-slate-900 disabled:opacity-50 cursor-pointer"
-                                      >
-                                        Batal
-                                      </button>
-                                    </span>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      disabled={busyAssignId === a.id}
-                                      onClick={() => setConfirmRemoveAssignId(a.id)}
-                                      className="text-slate-400 hover:text-red-600 disabled:opacity-50 cursor-pointer"
-                                      aria-label={`Hapus penugasan ${a.subject_code} ${a.class_name}`}
-                                    >
-                                      <X className="w-3 h-3" />
-                                    </button>
-                                  )}
+                                  <button
+                                    type="button"
+                                    disabled={busyAssignId === a.id}
+                                    onClick={() =>
+                                      setDeleteTargetAssignment({
+                                        id: a.id,
+                                        teacherName: t.name,
+                                        teacherNip: t.nip,
+                                        subjectCode: a.subject_code,
+                                        subjectName: a.subject_name,
+                                        className: a.class_name,
+                                      })
+                                    }
+                                    className="text-slate-400 hover:text-red-600 disabled:opacity-50 cursor-pointer"
+                                    aria-label={`Hapus penugasan ${a.subject_code} ${a.class_name}`}
+                                  >
+                                    <X className="w-3 h-3" />
+                                  </button>
                                 </span>
                               ))
                             )}
@@ -1104,37 +1100,25 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
                                         <span>
                                           {a.subject_code} · {a.class_name}
                                         </span>
-                                        {confirmRemoveAssignId === a.id ? (
-                                          <span className="inline-flex items-center gap-1 ml-1 pl-1 border-l border-slate-300">
-                                            <button
-                                              type="button"
-                                              disabled={busyAssignId === a.id}
-                                              onClick={() => handleRemoveAssignment(a.id)}
-                                              className="px-1.5 py-0.5 text-[10px] font-bold text-white bg-red-600 hover:bg-red-700 disabled:opacity-50 rounded cursor-pointer"
-                                            >
-                                              {busyAssignId === a.id ? '...' : 'Hapus'}
-                                            </button>
-                                            <button
-                                              type="button"
-                                              disabled={busyAssignId === a.id}
-                                              onClick={() => setConfirmRemoveAssignId(null)}
-                                              className="px-1 py-0.5 text-[10px] font-medium text-slate-600 hover:text-slate-900 disabled:opacity-50 cursor-pointer"
-                                            >
-                                              Batal
-                                            </button>
-                                          </span>
-                                        ) : (
-                                          <button
-                                            type="button"
-                                            disabled={busyAssignId === a.id}
-                                            onClick={() => setConfirmRemoveAssignId(a.id)}
-                                            className="text-slate-400 hover:text-red-600 disabled:opacity-50 cursor-pointer"
-                                            title="Hapus penugasan"
-                                            aria-label={`Hapus penugasan ${a.subject_code} ${a.class_name}`}
-                                          >
-                                            <X className="w-3 h-3" />
-                                          </button>
-                                        )}
+                                        <button
+                                          type="button"
+                                          disabled={busyAssignId === a.id}
+                                          onClick={() =>
+                                            setDeleteTargetAssignment({
+                                              id: a.id,
+                                              teacherName: t.name,
+                                              teacherNip: t.nip,
+                                              subjectCode: a.subject_code,
+                                              subjectName: a.subject_name,
+                                              className: a.class_name,
+                                            })
+                                          }
+                                          className="text-slate-400 hover:text-red-600 disabled:opacity-50 cursor-pointer"
+                                          title="Hapus penugasan"
+                                          aria-label={`Hapus penugasan ${a.subject_code} ${a.class_name}`}
+                                        >
+                                          <X className="w-3 h-3" />
+                                        </button>
                                       </span>
                                     ))
                                   )}
@@ -2489,6 +2473,38 @@ export const AdminManagementView: React.FC<AdminManagementViewProps> = ({
           </div>
         </div>
       )}
+      {/* Modal Konfirmasi Hapus Penugasan Guru */}
+      <ConfirmModal
+        open={Boolean(deleteTargetAssignment)}
+        tone="danger"
+        icon={<Trash2 className="w-4 h-4 text-red-600" aria-hidden="true" />}
+        title="Hapus Penugasan Mapel & Kelas?"
+        description="Guru tidak lagi memiliki akses untuk membuat paket ujian baru pada kombinasi mata pelajaran dan kelas ini."
+        details={
+          deleteTargetAssignment && (
+            <>
+              <div className="font-semibold text-slate-900">{deleteTargetAssignment.teacherName}</div>
+              <div className="text-slate-600 font-mono">NIP / ID: {deleteTargetAssignment.teacherNip}</div>
+              <div className="text-slate-700">
+                Penugasan:{' '}
+                <strong>
+                  {deleteTargetAssignment.subjectName} ({deleteTargetAssignment.subjectCode}) · Kelas{' '}
+                  {deleteTargetAssignment.className}
+                </strong>
+              </div>
+            </>
+          )
+        }
+        confirmLabel="Ya, Hapus Penugasan"
+        busyLabel="Menghapus..."
+        busy={busyAssignId !== null}
+        onConfirm={() => {
+          if (deleteTargetAssignment) {
+            void handleRemoveAssignment(deleteTargetAssignment.id);
+          }
+        }}
+        onCancel={() => setDeleteTargetAssignment(null)}
+      />
     </div>
   );
 };

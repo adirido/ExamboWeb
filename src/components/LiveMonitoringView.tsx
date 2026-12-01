@@ -25,6 +25,7 @@ import { teacherApi } from '../api';
 import { isSupabaseMode } from '../lib/supabase';
 import { subscribeTeacherMonitoring } from '../realtimeClient';
 import { useToast } from './ToastProvider';
+import { ConfirmModal } from './ConfirmModal';
 import { useBackOverlay } from '../hooks/useBackOverlay';
 import type {
   ExamPackage,
@@ -44,8 +45,12 @@ interface LiveMonitoringViewProps {
 
 type PendingSessionAction = {
   sessionId: number;
-  type: 'reset-device' | 'force-submit' | 'extend-time';
+  type: 'unlock' | 'reset-device' | 'force-submit' | 'extend-time';
   studentName: string;
+  nis: string;
+  violationCount?: number;
+  maxViolationsAllowed?: number;
+  remainingSeconds?: number | null;
 };
 
 function formatDuration(seconds: number | null): string {
@@ -187,19 +192,17 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [pendingAction, showTokenModal, qrModalData, busySessionId, qrLoading]);
 
-  async function handleUnlock(student: MonitoringStudentRow) {
-    if (!student.sessionId || !activePkgId || busySessionId !== null) return;
-    setBusySessionId(student.sessionId);
-    try {
-      await teacherApi.unlockSession(token, student.sessionId);
-      setLiveAlert(null);
-      toast.success(`Sesi ujian ${student.name} berhasil dibuka kembali (+2 batas pelanggaran).`);
-      await fetchMonitoring(activePkgId, true);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Gagal membuka kunci sesi siswa.');
-    } finally {
-      setBusySessionId(null);
-    }
+  function requestSessionAction(student: MonitoringStudentRow, type: PendingSessionAction['type']) {
+    if (!student.sessionId || busySessionId !== null) return;
+    setPendingAction({
+      sessionId: student.sessionId,
+      type,
+      studentName: student.name,
+      nis: student.nis,
+      violationCount: student.violationCount,
+      maxViolationsAllowed: student.maxViolationsAllowed,
+      remainingSeconds: student.remainingSeconds,
+    });
   }
 
   async function handleExecutePendingAction() {
@@ -207,7 +210,11 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
     const { sessionId, type, studentName } = pendingAction;
     setBusySessionId(sessionId);
     try {
-      if (type === 'reset-device') {
+      if (type === 'unlock') {
+        await teacherApi.unlockSession(token, sessionId);
+        setLiveAlert(null);
+        toast.success(`Sesi ujian ${studentName} berhasil dibuka kembali (+2 batas pelanggaran).`);
+      } else if (type === 'reset-device') {
         await teacherApi.resetSessionDevice(token, sessionId);
         toast.success(
           `Perangkat untuk ${studentName} telah diputus. Siswa kini dapat login ulang di HP baru dengan progres jawaban tetap tersimpan.`
@@ -490,7 +497,7 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
                   key={locked.studentId}
                   type="button"
                   disabled={busySessionId === locked.sessionId}
-                  onClick={() => handleUnlock(locked)}
+                  onClick={() => requestSessionAction(locked, 'unlock')}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-red-700 hover:bg-red-800 rounded-lg whitespace-nowrap cursor-pointer"
                 >
                   <Unlock className="w-3.5 h-3.5" />
@@ -635,8 +642,6 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
             ) : (
               filteredStudents.map((st) => {
                 const isBusy = st.sessionId !== null && busySessionId === st.sessionId;
-                const isPendingThisRow =
-                  st.sessionId !== null && pendingAction?.sessionId === st.sessionId;
                 const canControlSession =
                   st.sessionId !== null &&
                   (st.status === 'IN_PROGRESS' || st.status === 'LOCKED_VIOLATION');
@@ -717,98 +722,46 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
                       </div>
                     </div>
 
-                    {(isPendingThisRow || (canControlSession && st.sessionId)) && (
+                    {canControlSession && st.sessionId && (
                       <div className="flex flex-wrap items-center justify-end gap-1.5">
-                        {isPendingThisRow && pendingAction ? (
-                          <div className="flex flex-wrap items-center justify-end gap-1.5 w-full bg-slate-100 rounded-lg px-3 py-2">
-                            <span className="text-xs font-semibold text-slate-800 mr-auto">
-                              {pendingAction.type === 'reset-device'
-                                ? 'Izinkan ganti HP?'
-                                : pendingAction.type === 'force-submit'
-                                  ? 'Paksa selesaikan?'
-                                  : 'Tambah +10 menit?'}
-                            </span>
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={handleExecutePendingAction}
-                              className={`px-3 py-1.5 text-xs font-semibold text-white rounded-md cursor-pointer ${
-                                pendingAction.type === 'force-submit'
-                                  ? 'bg-red-600 hover:bg-red-700'
-                                  : 'bg-blue-700 hover:bg-blue-800'
-                              }`}
-                            >
-                              {isBusy ? '...' : 'Ya'}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => setPendingAction(null)}
-                              className="px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 disabled:opacity-40 cursor-pointer"
-                            >
-                              Batal
-                            </button>
-                          </div>
-                        ) : (
-                          <>
-                            {st.status === 'LOCKED_VIOLATION' && (
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => handleUnlock(st)}
-                                className="inline-flex items-center justify-center gap-1 min-h-[36px] px-2.5 py-1.5 text-xs font-semibold text-white bg-red-700 hover:bg-red-800 rounded-lg transition-colors cursor-pointer"
-                              >
-                                <Unlock className="w-3.5 h-3.5 shrink-0" />
-                                Buka Kunci
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() =>
-                                setPendingAction({
-                                  sessionId: st.sessionId!,
-                                  type: 'extend-time',
-                                  studentName: st.name,
-                                })
-                              }
-                              className="inline-flex items-center justify-center gap-1 min-h-[36px] px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
-                            >
-                              <Clock className="w-3.5 h-3.5 shrink-0" />
-                              +10m
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() =>
-                                setPendingAction({
-                                  sessionId: st.sessionId!,
-                                  type: 'reset-device',
-                                  studentName: st.name,
-                                })
-                              }
-                              className="inline-flex items-center justify-center gap-1 min-h-[36px] px-2.5 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 hover:bg-blue-100 rounded-lg transition-colors cursor-pointer"
-                            >
-                              <Smartphone className="w-3.5 h-3.5 shrink-0" />
-                              Ganti HP
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() =>
-                                setPendingAction({
-                                  sessionId: st.sessionId!,
-                                  type: 'force-submit',
-                                  studentName: st.name,
-                                })
-                              }
-                              className="inline-flex items-center justify-center gap-1 min-h-[36px] px-2.5 py-1.5 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 hover:bg-amber-100 rounded-lg transition-colors cursor-pointer"
-                            >
-                              <CheckSquare className="w-3.5 h-3.5 shrink-0" />
-                              Selesai
-                            </button>
-                          </>
+                        {st.status === 'LOCKED_VIOLATION' && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => requestSessionAction(st, 'unlock')}
+                            className="inline-flex items-center justify-center gap-1 min-h-[36px] px-2.5 py-1.5 text-xs font-semibold text-white bg-red-700 hover:bg-red-800 rounded-lg transition-colors cursor-pointer"
+                          >
+                            <Unlock className="w-3.5 h-3.5 shrink-0" />
+                            Buka Kunci
+                          </button>
                         )}
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => requestSessionAction(st, 'extend-time')}
+                          className="inline-flex items-center justify-center gap-1 min-h-[36px] px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
+                        >
+                          <Clock className="w-3.5 h-3.5 shrink-0" />
+                          +10m
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => requestSessionAction(st, 'reset-device')}
+                          className="inline-flex items-center justify-center gap-1 min-h-[36px] px-2.5 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 hover:bg-blue-100 rounded-lg transition-colors cursor-pointer"
+                        >
+                          <Smartphone className="w-3.5 h-3.5 shrink-0" />
+                          Ganti HP
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => requestSessionAction(st, 'force-submit')}
+                          className="inline-flex items-center justify-center gap-1 min-h-[36px] px-2.5 py-1.5 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 hover:bg-amber-100 rounded-lg transition-colors cursor-pointer"
+                        >
+                          <CheckSquare className="w-3.5 h-3.5 shrink-0" />
+                          Selesai
+                        </button>
                       </div>
                     )}
                   </div>
@@ -854,8 +807,6 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
                   ) : (
                     filteredStudents.map((st) => {
                       const isBusy = st.sessionId !== null && busySessionId === st.sessionId;
-                      const isPendingThisRow =
-                        st.sessionId !== null && pendingAction?.sessionId === st.sessionId;
                       const canControlSession =
                         st.sessionId !== null &&
                         (st.status === 'IN_PROGRESS' || st.status === 'LOCKED_VIOLATION');
@@ -940,43 +891,13 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
                               isLocked ? 'bg-red-50' : 'bg-white group-hover:bg-slate-50'
                             }`}
                           >
-                            {isPendingThisRow && pendingAction ? (
-                              <div className="inline-flex items-center gap-1.5">
-                                <span className="text-[11px] font-semibold text-slate-800">
-                                  {pendingAction.type === 'reset-device'
-                                    ? 'Ganti HP?'
-                                    : pendingAction.type === 'force-submit'
-                                      ? 'Paksa Selesai?'
-                                      : '+10 menit?'}
-                                </span>
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={handleExecutePendingAction}
-                                  className={`px-2 py-1 text-[11px] font-semibold text-white rounded cursor-pointer ${
-                                    pendingAction.type === 'force-submit'
-                                      ? 'bg-red-600 hover:bg-red-700'
-                                      : 'bg-blue-700 hover:bg-blue-800'
-                                  }`}
-                                >
-                                  {isBusy ? '...' : 'Ya'}
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => setPendingAction(null)}
-                                  className="px-1.5 py-1 text-[11px] font-medium text-slate-600 hover:text-slate-900 disabled:opacity-40 cursor-pointer"
-                                >
-                                  Batal
-                                </button>
-                              </div>
-                            ) : canControlSession && st.sessionId ? (
+                            {canControlSession && st.sessionId ? (
                               <div className="inline-flex items-center justify-end gap-1.5">
                                 {isLocked && (
                                   <button
                                     type="button"
                                     disabled={isBusy}
-                                    onClick={() => handleUnlock(st)}
+                                    onClick={() => requestSessionAction(st, 'unlock')}
                                     className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-white bg-red-700 hover:bg-red-800 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                                     title="Buka kunci sesi (+2 toleransi pelanggaran)"
                                   >
@@ -987,13 +908,7 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
                                 <button
                                   type="button"
                                   disabled={isBusy}
-                                  onClick={() =>
-                                    setPendingAction({
-                                      sessionId: st.sessionId!,
-                                      type: 'extend-time',
-                                      studentName: st.name,
-                                    })
-                                  }
+                                  onClick={() => requestSessionAction(st, 'extend-time')}
                                   className="inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                                   title="Tambah waktu ujian +10 menit"
                                 >
@@ -1003,13 +918,7 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
                                 <button
                                   type="button"
                                   disabled={isBusy}
-                                  onClick={() =>
-                                    setPendingAction({
-                                      sessionId: st.sessionId!,
-                                      type: 'reset-device',
-                                      studentName: st.name,
-                                    })
-                                  }
+                                  onClick={() => requestSessionAction(st, 'reset-device')}
                                   className="inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-semibold text-blue-700 bg-blue-50 border border-blue-200 hover:bg-blue-100 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                                   title="Putus HP lama & izinkan siswa login di HP baru"
                                 >
@@ -1019,13 +928,7 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
                                 <button
                                   type="button"
                                   disabled={isBusy}
-                                  onClick={() =>
-                                    setPendingAction({
-                                      sessionId: st.sessionId!,
-                                      type: 'force-submit',
-                                      studentName: st.name,
-                                    })
-                                  }
+                                  onClick={() => requestSessionAction(st, 'force-submit')}
                                   className="inline-flex items-center gap-1 px-2 py-1.5 text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 hover:bg-amber-100 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                                   title="Paksa selesaikan & hitung nilai ujian sekarang"
                                 >
@@ -1288,6 +1191,77 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
           </div>
         </div>
       )}
+      {/* Proctor Session Action Confirmation Modal */}
+      <ConfirmModal
+        open={Boolean(pendingAction)}
+        tone={
+          pendingAction?.type === 'force-submit'
+            ? 'danger'
+            : pendingAction?.type === 'unlock'
+              ? 'warning'
+              : 'primary'
+        }
+        icon={
+          pendingAction?.type === 'unlock' ? (
+            <Unlock className="w-4 h-4 text-amber-700" aria-hidden="true" />
+          ) : pendingAction?.type === 'reset-device' ? (
+            <Smartphone className="w-4 h-4 text-blue-700" aria-hidden="true" />
+          ) : pendingAction?.type === 'extend-time' ? (
+            <Clock className="w-4 h-4 text-blue-700" aria-hidden="true" />
+          ) : (
+            <CheckSquare className="w-4 h-4 text-red-600" aria-hidden="true" />
+          )
+        }
+        title={
+          pendingAction?.type === 'unlock'
+            ? 'Buka Kunci Sesi Siswa?'
+            : pendingAction?.type === 'reset-device'
+              ? 'Izinkan Siswa Ganti Perangkat?'
+              : pendingAction?.type === 'extend-time'
+                ? 'Tambah Waktu Ujian +10 Menit?'
+                : 'Paksa Selesaikan Ujian Siswa?'
+        }
+        description={
+          pendingAction?.type === 'unlock'
+            ? 'Pastikan Anda telah memeriksa perangkat siswa secara langsung. Sesi ujian akan dibuka kembali dan mendapat tambahan +2 toleransi pelanggaran.'
+            : pendingAction?.type === 'reset-device'
+              ? 'Sesi pada perangkat lama siswa akan diputus agar siswa bisa masuk kembali di HP baru dengan progres jawaban yang sudah tersimpan.'
+              : pendingAction?.type === 'extend-time'
+                ? 'Sisa waktu pengerjaan siswa pada sesi ujian ini akan ditambah 10 menit secara langsung.'
+                : 'Ujian siswa akan langsung dikumpulkan dan dinilai sekarang. Sesi yang sudah diselesaikan tidak dapat dibuka kembali.'
+        }
+        details={
+          pendingAction && (
+            <>
+              <div className="font-semibold text-slate-900">{pendingAction.studentName}</div>
+              <div className="text-slate-600 font-mono tabular-nums">
+                NIS: {pendingAction.nis}
+                {pendingAction.type === 'unlock' &&
+                pendingAction.violationCount !== undefined &&
+                pendingAction.maxViolationsAllowed !== undefined
+                  ? ` · Pelanggaran: ${pendingAction.violationCount}/${pendingAction.maxViolationsAllowed}`
+                  : ''}
+                {pendingAction.type === 'extend-time' && pendingAction.remainingSeconds !== undefined
+                  ? ` · Sisa Waktu Saat Ini: ${formatDuration(pendingAction.remainingSeconds)}`
+                  : ''}
+              </div>
+            </>
+          )
+        }
+        confirmLabel={
+          pendingAction?.type === 'unlock'
+            ? 'Ya, Buka Kunci Sesi'
+            : pendingAction?.type === 'reset-device'
+              ? 'Ya, Izinkan Ganti HP'
+              : pendingAction?.type === 'extend-time'
+                ? 'Ya, Tambah +10 Menit'
+                : 'Ya, Paksa Selesaikan'
+        }
+        busyLabel="Memproses..."
+        busy={busySessionId !== null}
+        onConfirm={handleExecutePendingAction}
+        onCancel={() => setPendingAction(null)}
+      />
     </div>
   );
 };

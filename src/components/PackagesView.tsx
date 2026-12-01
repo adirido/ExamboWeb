@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { teacherApi } from '../api';
 import { useToast } from './ToastProvider';
+import { ConfirmModal } from './ConfirmModal';
 import { useBackOverlay } from '../hooks/useBackOverlay';
 import { handleUppercaseChange } from '../utils/inputHelpers';
 import type {
@@ -68,7 +69,8 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
   const [busyId, setBusyId] = useState<number | null>(null);
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [deleteTargetPkg, setDeleteTargetPkg] = useState<ExamPackage | null>(null);
-  const [confirmRotateId, setConfirmRotateId] = useState<number | null>(null);
+  const [confirmRotatePkg, setConfirmRotatePkg] = useState<ExamPackage | null>(null);
+  const [confirmDeactivatePkg, setConfirmDeactivatePkg] = useState<ExamPackage | null>(null);
 
   const filterSubjects: SubjectItem[] = isAdmin
     ? subjects
@@ -146,11 +148,20 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
     Boolean(proctorTargetPkg) ||
     Boolean(qrModalData) ||
     Boolean(deleteTargetPkg) ||
-    confirmRotateId !== null;
+    Boolean(confirmRotatePkg) ||
+    Boolean(confirmDeactivatePkg);
   const modalBusy = creating || savingEdit || savingProctor || busyId !== null;
 
   function closeTopModal() {
     if (modalBusy) return;
+    if (confirmDeactivatePkg) {
+      setConfirmDeactivatePkg(null);
+      return;
+    }
+    if (confirmRotatePkg) {
+      setConfirmRotatePkg(null);
+      return;
+    }
     if (showCreateModal) {
       setShowCreateModal(false);
       return;
@@ -169,9 +180,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
     }
     if (qrModalData) {
       setQrModalData(null);
-      return;
     }
-    setConfirmRotateId(null);
   }
 
   useBackOverlay(anyModalOpen, closeTopModal, !modalBusy);
@@ -191,6 +200,8 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
     editingPackage,
     proctorTargetPkg,
     deleteTargetPkg,
+    confirmRotatePkg,
+    confirmDeactivatePkg,
     qrModalData,
     modalBusy,
   ]);
@@ -217,17 +228,18 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
     return true;
   });
 
-  async function handleToggleActive(pkg: ExamPackage) {
+  async function executeToggleActive(pkg: ExamPackage) {
     if (busyId !== null) return;
     const prevActive = getEffectiveActive(pkg);
     const nextActive = prevActive === 1 ? 0 : 1;
-    if (nextActive === 0 && confirmRotateId === pkg.id) {
-      setConfirmRotateId(null);
+    if (nextActive === 0 && confirmRotatePkg?.id === pkg.id) {
+      setConfirmRotatePkg(null);
     }
     setBusyId(pkg.id);
     setOptimisticActive((prev) => ({ ...prev, [pkg.id]: nextActive }));
     try {
       await teacherApi.togglePackageActive(token, pkg.id);
+      setConfirmDeactivatePkg(null);
       await onRefresh();
       toast.success(
         `Paket ujian "${pkg.title}" berhasil ${nextActive === 1 ? 'diaktifkan' : 'dinonaktifkan'}.`
@@ -244,12 +256,22 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
     }
   }
 
+  function handleToggleActive(pkg: ExamPackage) {
+    if (busyId !== null) return;
+    const prevActive = getEffectiveActive(pkg);
+    if (prevActive === 1) {
+      setConfirmDeactivatePkg(pkg);
+      return;
+    }
+    void executeToggleActive(pkg);
+  }
+
   async function handleRotateToken(pkg: ExamPackage) {
     if (busyId !== null || getEffectiveActive(pkg) !== 1) return;
     setBusyId(pkg.id);
     try {
       const res = await teacherApi.rotateToken(token, pkg.id);
-      setConfirmRotateId(null);
+      setConfirmRotatePkg(null);
       await onRefresh();
       toast.success(
         `Token untuk "${pkg.title}" berhasil dirotasi menjadi ${res.currentToken}. Token lama otomatis tidak berlaku.`
@@ -363,7 +385,8 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
 
   function openEditModal(pkg: ExamPackage) {
     setDeleteTargetPkg(null);
-    setConfirmRotateId(null);
+    setConfirmRotatePkg(null);
+    setConfirmDeactivatePkg(null);
     setEditingPackage(pkg);
     setEditTitle(pkg.title);
     setEditSubjectId(pkg.subject_id);
@@ -409,7 +432,8 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
   function openProctorModal(pkg: ExamPackage) {
     if (!isAdmin) return;
     setDeleteTargetPkg(null);
-    setConfirmRotateId(null);
+    setConfirmRotatePkg(null);
+    setConfirmDeactivatePkg(null);
     setProctorTargetPkg(pkg);
     setQuickProctorId(pkg.proctor_id ?? null);
   }
@@ -688,58 +712,34 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                     } sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto`}
                   >
                     {!isProctorOnly && (
-                      isPkgActive && confirmRotateId === pkg.id ? (
-                        <div className="col-span-2 sm:col-span-1 flex sm:inline-flex items-center justify-between sm:justify-start gap-1.5 px-3 sm:px-2.5 py-2 sm:py-1 bg-slate-100 rounded-lg">
-                          <span className="text-[11px] font-semibold text-slate-700">Rotasi token?</span>
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => handleRotateToken(pkg)}
-                              className="px-2.5 sm:px-2 py-1 sm:py-0.5 text-[11px] font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded cursor-pointer"
-                            >
-                              {isBusy ? '...' : 'Ya'}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => setConfirmRotateId(null)}
-                              className="px-2 sm:px-1.5 py-1 sm:py-0.5 text-[11px] font-medium text-slate-600 hover:text-slate-900 disabled:opacity-50 cursor-pointer"
-                            >
-                              Batal
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <span
-                          title={
+                      <span
+                        title={
+                          isPkgActive
+                            ? 'Klik untuk mengacak / merotasi token masuk ujian'
+                            : 'Aktifkan paket ujian terlebih dahulu untuk merotasi token'
+                        }
+                        className={`w-full sm:w-auto inline-flex ${!isPkgActive ? 'cursor-not-allowed' : ''}`}
+                      >
+                        <button
+                          type="button"
+                          disabled={isBusy || !isPkgActive}
+                          onClick={() => {
+                            if (!isPkgActive) return;
+                            setDeleteTargetPkg(null);
+                            setConfirmRotatePkg(pkg);
+                          }}
+                          aria-label={
                             isPkgActive
-                              ? 'Klik untuk mengacak / merotasi token masuk ujian'
-                              : 'Aktifkan paket ujian terlebih dahulu untuk merotasi token'
+                              ? `Acak / Rotate Token paket ${pkg.title}`
+                              : `Acak / Rotate Token nonaktif karena paket ${pkg.title} belum diaktifkan`
                           }
-                          className={`w-full sm:w-auto inline-flex ${!isPkgActive ? 'cursor-not-allowed' : ''}`}
+                          className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-0 px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 disabled:pointer-events-none rounded-lg transition-colors whitespace-nowrap cursor-pointer"
                         >
-                          <button
-                            type="button"
-                            disabled={isBusy || !isPkgActive}
-                            onClick={() => {
-                              if (!isPkgActive) return;
-                              setDeleteTargetPkg(null);
-                              setConfirmRotateId(pkg.id);
-                            }}
-                            aria-label={
-                              isPkgActive
-                                ? `Acak / Rotate Token paket ${pkg.title}`
-                                : `Acak / Rotate Token nonaktif karena paket ${pkg.title} belum diaktifkan`
-                            }
-                            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-0 px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 disabled:opacity-50 disabled:pointer-events-none rounded-lg transition-colors whitespace-nowrap cursor-pointer"
-                          >
-                            <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${isBusy ? 'animate-spin' : ''}`} aria-hidden="true" />
-                            <span className="sm:hidden">Rotate Token</span>
-                            <span className="hidden sm:inline">Acak / Rotate Token</span>
-                          </button>
-                        </span>
-                      )
+                          <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${isBusy ? 'animate-spin' : ''}`} aria-hidden="true" />
+                          <span className="sm:hidden">Rotate Token</span>
+                          <span className="hidden sm:inline">Acak / Rotate Token</span>
+                        </button>
+                      </span>
                     )}
 
                     <span
@@ -748,9 +748,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                           ? 'Klik untuk menampilkan QR Code & tautan ujian'
                           : 'Aktifkan paket ujian terlebih dahulu untuk menampilkan QR Code'
                       }
-                      className={`${
-                        !isProctorOnly && isPkgActive && confirmRotateId === pkg.id ? 'col-span-2 sm:col-span-1' : ''
-                      } w-full sm:w-auto inline-flex ${!isPkgActive ? 'cursor-not-allowed' : ''}`}
+                      className={`w-full sm:w-auto inline-flex ${!isPkgActive ? 'cursor-not-allowed' : ''}`}
                     >
                       <button
                         type="button"
@@ -821,7 +819,7 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
                         type="button"
                         disabled={isBusy}
                         onClick={() => {
-                          setConfirmRotateId(null);
+                          setConfirmRotatePkg(null);
                           setDeleteTargetPkg(pkg);
                         }}
                         className="inline-flex items-center justify-center gap-1.5 min-h-[36px] sm:min-h-0 px-2.5 sm:p-1.5 text-xs sm:text-[11px] font-semibold text-red-600 sm:text-slate-400 bg-red-50/70 sm:bg-transparent hover:text-red-600 hover:bg-red-50 rounded-lg disabled:opacity-50 transition-colors cursor-pointer"
@@ -1552,6 +1550,68 @@ export const PackagesView: React.FC<PackagesViewProps> = ({
           </div>
         </div>
       )}
+
+      {/* Confirm Deactivate Package Modal */}
+      <ConfirmModal
+        open={Boolean(confirmDeactivatePkg)}
+        tone="warning"
+        icon={<Power className="w-4 h-4 text-amber-700" aria-hidden="true" />}
+        title="Nonaktifkan Paket Ujian?"
+        description="Siswa tidak akan dapat masuk atau memulai sesi baru pada paket ujian ini selama statusnya nonaktif."
+        details={
+          confirmDeactivatePkg && (
+            <>
+              <div className="font-semibold text-slate-900">{confirmDeactivatePkg.title}</div>
+              <div className="text-slate-600">
+                {confirmDeactivatePkg.subject_name} · Kelas {confirmDeactivatePkg.class_name}
+              </div>
+            </>
+          )
+        }
+        confirmLabel="Ya, Nonaktifkan"
+        busyLabel="Menonaktifkan..."
+        busy={busyId !== null}
+        onConfirm={() => {
+          if (confirmDeactivatePkg) {
+            void executeToggleActive(confirmDeactivatePkg);
+          }
+        }}
+        onCancel={() => setConfirmDeactivatePkg(null)}
+      />
+
+      {/* Confirm Rotate Token Modal */}
+      <ConfirmModal
+        open={Boolean(confirmRotatePkg)}
+        tone="primary"
+        icon={<RefreshCw className="w-4 h-4 text-blue-700" aria-hidden="true" />}
+        title="Acak / Rotate Token Ujian?"
+        description="Token masuk lama akan otomatis hangus dan diganti dengan kode acak baru. Siswa yang belum masuk wajib menggunakan token atau QR terbaru."
+        details={
+          confirmRotatePkg && (
+            <>
+              <div className="font-semibold text-slate-900">{confirmRotatePkg.title}</div>
+              <div className="text-slate-600">
+                {confirmRotatePkg.subject_name} · Kelas {confirmRotatePkg.class_name}
+              </div>
+              <div className="text-slate-600">
+                Token Saat Ini:{' '}
+                <strong className="font-mono text-slate-900 tracking-wider tabular-nums">
+                  {confirmRotatePkg.current_token}
+                </strong>
+              </div>
+            </>
+          )
+        }
+        confirmLabel="Ya, Acak Token Baru"
+        busyLabel="Mengacak Token..."
+        busy={busyId !== null}
+        onConfirm={() => {
+          if (confirmRotatePkg) {
+            void handleRotateToken(confirmRotatePkg);
+          }
+        }}
+        onCancel={() => setConfirmRotatePkg(null)}
+      />
     </div>
   );
 };

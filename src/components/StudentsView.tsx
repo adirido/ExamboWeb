@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { teacherApi } from '../api';
 import { useToast } from './ToastProvider';
+import { ConfirmModal } from './ConfirmModal';
 import { useBackOverlay } from '../hooks/useBackOverlay';
 import { handleUppercaseChange } from '../utils/inputHelpers';
 import type { ClassItem, ImportStudentsResult, StudentRecord } from '../types';
@@ -117,6 +118,9 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   // Admin PIN Edit / Reset Modal state
   const [pinTargetStudent, setPinTargetStudent] = useState<StudentRecord | null>(null);
   const [pinInput, setPinInput] = useState('');
+  const [pendingPinAction, setPendingPinAction] = useState<
+    { mode: 'quick-random' } | { mode: 'manual'; pin?: string } | null
+  >(null);
   const [updatingPin, setUpdatingPin] = useState(false);
   const [pinModalError, setPinModalError] = useState<string | null>(null);
 
@@ -191,6 +195,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
 
   const anyModalOpen =
     showStudentModal ||
+    Boolean(pendingPinAction) ||
     Boolean(pinTargetStudent) ||
     Boolean(revealedPin) ||
     Boolean(editTargetStudent) ||
@@ -202,6 +207,10 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
 
   function closeTopModal() {
     if (modalBusy) return;
+    if (pendingPinAction) {
+      setPendingPinAction(null);
+      return;
+    }
     if (showStudentModal) {
       setShowStudentModal(false);
       return;
@@ -245,6 +254,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   }, [
     anyModalOpen,
     showStudentModal,
+    pendingPinAction,
     pinTargetStudent,
     revealedPin,
     editTargetStudent,
@@ -274,10 +284,11 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
     if (!isAdmin) return;
     setPinTargetStudent(student);
     setPinInput('');
+    setPendingPinAction(null);
     setPinModalError(null);
   }
 
-  async function handleSaveAdminPin(e: React.FormEvent) {
+  function handleSaveAdminPin(e: React.FormEvent) {
     e.preventDefault();
     if (!isAdmin || !pinTargetStudent || updatingPin) return;
     const trimmed = pinInput.trim();
@@ -285,44 +296,35 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       setPinModalError('PIN Semester harus terdiri dari 4–6 digit angka.');
       return;
     }
-
-    setUpdatingPin(true);
     setPinModalError(null);
-    try {
-      const res = await teacherApi.resetStudentPin(token, pinTargetStudent.id, trimmed || undefined);
-      setPinTargetStudent(null);
-      toast.success(`PIN Semester untuk ${res.name} berhasil diperbarui.`);
-      setRevealedPin({
-        nis: res.nis,
-        name: res.name,
-        pin: res.newPin,
-        title: 'PIN Semester Diperbarui',
-      });
-      await loadStudents();
-    } catch (err) {
-      setPinModalError(err instanceof Error ? err.message : 'Gagal memperbarui PIN semester.');
-    } finally {
-      setUpdatingPin(false);
-    }
+    setPendingPinAction({ mode: 'manual', pin: trimmed || undefined });
   }
 
-  async function handleQuickGeneratePin() {
-    if (!isAdmin || !pinTargetStudent || updatingPin) return;
+  async function handleConfirmPinAction() {
+    if (!isAdmin || !pinTargetStudent || !pendingPinAction || updatingPin) return;
+    const customPinToSave = pendingPinAction.mode === 'manual' ? pendingPinAction.pin : undefined;
+    const wasQuickRandom = pendingPinAction.mode === 'quick-random' || !customPinToSave;
     setUpdatingPin(true);
     setPinModalError(null);
     try {
-      const res = await teacherApi.resetStudentPin(token, pinTargetStudent.id);
+      const res = await teacherApi.resetStudentPin(token, pinTargetStudent.id, customPinToSave);
+      setPendingPinAction(null);
       setPinTargetStudent(null);
-      toast.success(`PIN Semester baru untuk ${res.name} berhasil di-generate.`);
+      toast.success(
+        wasQuickRandom
+          ? `PIN Semester baru untuk ${res.name} berhasil di-generate.`
+          : `PIN Semester untuk ${res.name} berhasil diperbarui.`
+      );
       setRevealedPin({
         nis: res.nis,
         name: res.name,
         pin: res.newPin,
-        title: 'PIN Semester Baru Berhasil Di-generate',
+        title: wasQuickRandom ? 'PIN Semester Baru Berhasil Di-generate' : 'PIN Semester Diperbarui',
       });
       await loadStudents();
     } catch (err) {
-      setPinModalError(err instanceof Error ? err.message : 'Gagal meng-generate PIN semester.');
+      setPendingPinAction(null);
+      setPinModalError(err instanceof Error ? err.message : 'Gagal memperbarui PIN semester.');
     } finally {
       setUpdatingPin(false);
     }
@@ -1452,7 +1454,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
           aria-label="Ubah atau Reset PIN Semester"
           className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
           onMouseDown={(e) => {
-            if (e.target === e.currentTarget && !updatingPin && !pinInput.trim()) {
+            if (e.target === e.currentTarget && !updatingPin && !pendingPinAction && !pinInput.trim()) {
               setPinTargetStudent(null);
             }
           }}
@@ -1523,7 +1525,10 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 <button
                   type="button"
                   disabled={updatingPin}
-                  onClick={handleQuickGeneratePin}
+                  onClick={() => {
+                    setPinModalError(null);
+                    setPendingPinAction({ mode: 'quick-random' });
+                  }}
                   className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 hover:bg-blue-100 rounded-lg whitespace-nowrap cursor-pointer"
                 >
                   <KeyRound className="w-3.5 h-3.5" />
@@ -1552,6 +1557,58 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
           </div>
         </div>
       )}
+
+      {/* Confirm Generate / Update Student Semester PIN Modal */}
+      <ConfirmModal
+        open={Boolean(isAdmin && pinTargetStudent && pendingPinAction)}
+        zIndexClass="z-[60]"
+        tone={pendingPinAction?.mode === 'manual' && pendingPinAction.pin ? 'primary' : 'warning'}
+        icon={<KeyRound className="w-4 h-4 text-amber-700" aria-hidden="true" />}
+        title={
+          pendingPinAction?.mode === 'manual' && pendingPinAction.pin
+            ? 'Konfirmasi Simpan PIN Baru?'
+            : 'Konfirmasi Generate PIN Baru?'
+        }
+        description={
+          pendingPinAction?.mode === 'manual' && pendingPinAction.pin
+            ? 'PIN lama siswa akan langsung diganti dengan PIN baru di bawah ini dan langsung berlaku untuk masuk ujian berikutnya.'
+            : 'Sistem akan membuat PIN 6 digit acak baru untuk siswa ini. PIN semester sebelumnya otomatis hangus dan tidak lagi berlaku.'
+        }
+        details={
+          pinTargetStudent && (
+            <>
+              <div className="font-semibold text-slate-900">{pinTargetStudent.name}</div>
+              <div className="text-slate-600 font-mono tabular-nums">
+                NIS: {pinTargetStudent.nis} · Kelas {pinTargetStudent.class_name}
+              </div>
+              {pendingPinAction?.mode === 'manual' && pendingPinAction.pin ? (
+                <div className="text-slate-600">
+                  PIN Baru:{' '}
+                  <strong className="font-mono text-blue-700 tracking-widest tabular-nums">
+                    {pendingPinAction.pin}
+                  </strong>
+                </div>
+              ) : (
+                <div className="text-slate-600">
+                  PIN Saat Ini:{' '}
+                  <strong className="font-mono text-slate-800 tabular-nums">
+                    {pinTargetStudent.semester_pin || 'Terproteksi Hash'}
+                  </strong>
+                </div>
+              )}
+            </>
+          )
+        }
+        confirmLabel={
+          pendingPinAction?.mode === 'manual' && pendingPinAction.pin
+            ? 'Ya, Simpan PIN Baru'
+            : 'Ya, Generate PIN Baru'
+        }
+        busyLabel="Memproses PIN..."
+        busy={updatingPin}
+        onConfirm={handleConfirmPinAction}
+        onCancel={() => setPendingPinAction(null)}
+      />
 
       {/* Revealed PIN Confirmation Modal */}
       {revealedPin && (
