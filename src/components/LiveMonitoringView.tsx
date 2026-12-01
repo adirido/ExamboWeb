@@ -19,13 +19,20 @@ import {
   Check,
   Maximize2,
   ExternalLink,
+  QrCode,
 } from 'lucide-react';
 import { teacherApi } from '../api';
 import { isSupabaseMode } from '../lib/supabase';
 import { subscribeTeacherMonitoring } from '../realtimeClient';
 import { useToast } from './ToastProvider';
 import { useBackOverlay } from '../hooks/useBackOverlay';
-import type { ExamPackage, MonitoringPayload, MonitoringStudentRow, SessionStatus } from '../types';
+import type {
+  ExamPackage,
+  MonitoringPayload,
+  MonitoringStudentRow,
+  QrPayloadResponse,
+  SessionStatus,
+} from '../types';
 
 interface LiveMonitoringViewProps {
   token: string;
@@ -69,8 +76,9 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
   const [busySessionId, setBusySessionId] = useState<number | null>(null);
-  const [confirmRotateToken, setConfirmRotateToken] = useState(false);
-  const [rotatingToken, setRotatingToken] = useState(false);
+  const [qrLoading, setQrLoading] = useState(false);
+  const [qrModalData, setQrModalData] = useState<QrPayloadResponse | null>(null);
+  const [copiedQrField, setCopiedQrField] = useState<'token' | 'link' | null>(null);
   const [showToken, setShowToken] = useState(false);
   const [copiedToken, setCopiedToken] = useState(false);
   const [showTokenModal, setShowTokenModal] = useState(false);
@@ -106,7 +114,8 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
   useEffect(() => {
     if (!activePkgId) return;
     setPendingAction(null);
-    setConfirmRotateToken(false);
+    setQrModalData(null);
+    setCopiedQrField(null);
     setShowToken(false);
     setShowTokenModal(false);
     setCopiedToken(false);
@@ -156,27 +165,27 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
   }, [activePkgId]);
 
   useBackOverlay(
-    Boolean(pendingAction || confirmRotateToken || showTokenModal),
+    Boolean(pendingAction || showTokenModal || qrModalData),
     () => {
       setPendingAction(null);
-      setConfirmRotateToken(false);
       setShowTokenModal(false);
+      setQrModalData(null);
     },
-    busySessionId === null && !rotatingToken
+    busySessionId === null && !qrLoading
   );
 
   useEffect(() => {
-    if (!pendingAction && !confirmRotateToken && !showTokenModal) return;
+    if (!pendingAction && !showTokenModal && !qrModalData) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && busySessionId === null && !rotatingToken) {
+      if (e.key === 'Escape' && busySessionId === null && !qrLoading) {
         setPendingAction(null);
-        setConfirmRotateToken(false);
         setShowTokenModal(false);
+        setQrModalData(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [pendingAction, confirmRotateToken, showTokenModal, busySessionId, rotatingToken]);
+  }, [pendingAction, showTokenModal, qrModalData, busySessionId, qrLoading]);
 
   async function handleUnlock(student: MonitoringStudentRow) {
     if (!student.sessionId || !activePkgId || busySessionId !== null) return;
@@ -225,18 +234,30 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
     }
   }
 
-  async function handleRotateToken() {
-    if (!activePkgId || rotatingToken) return;
-    setRotatingToken(true);
+  async function handleOpenQr() {
+    if (!activePkgId || qrLoading) return;
+    setQrLoading(true);
     try {
-      const res = await teacherApi.rotateToken(token, activePkgId);
-      setConfirmRotateToken(false);
-      toast.success(`Token masuk ujian berhasil dirotasi menjadi ${res.currentToken}.`);
-      await fetchMonitoring(activePkgId, true);
+      const portalBaseUrl = `${window.location.origin}${window.location.pathname}`;
+      const qrPayload = await teacherApi.getPackageQr(token, activePkgId, portalBaseUrl);
+      setCopiedQrField(null);
+      setQrModalData(qrPayload);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Gagal merotasi token.');
+      toast.error(err instanceof Error ? err.message : 'Gagal memuat QR Code paket ujian.');
     } finally {
-      setRotatingToken(false);
+      setQrLoading(false);
+    }
+  }
+
+  async function handleCopyQrValue(value: string, field: 'token' | 'link') {
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedQrField(field);
+      toast.success(field === 'token' ? `Token ${value} berhasil disalin.` : 'Link ruang soal berhasil disalin.');
+      window.setTimeout(() => setCopiedQrField((prev) => (prev === field ? null : prev)), 1800);
+    } catch {
+      toast.error('Gagal menyalin ke clipboard.');
     }
   }
 
@@ -333,11 +354,22 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
               disabled={!activePkgId || refreshing}
               onClick={handleManualRefresh}
               className="inline-flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-0 px-2.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg whitespace-nowrap cursor-pointer"
-              title={lastSyncedAt ? `Terakhir diperbarui pukul ${formatTime(lastSyncedAt)}` : 'Segarkan data monitoring'}
+              title={
+                lastSyncedAt
+                  ? `Klik untuk menyegarkan data monitoring sekarang (terakhir diperbarui pukul ${formatTime(lastSyncedAt)})`
+                  : 'Segarkan data monitoring'
+              }
             >
               <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-blue-700' : 'text-slate-600'}`} />
-              <span className="font-mono tabular-nums">
-                {lastSyncedAt ? formatTime(lastSyncedAt) : 'Segarkan'}
+              <span>
+                {lastSyncedAt ? (
+                  <>
+                    Segarkan <span className="text-slate-400">·</span>{' '}
+                    <span className="font-mono tabular-nums">{formatTime(lastSyncedAt)}</span>
+                  </>
+                ) : (
+                  'Segarkan'
+                )}
               </span>
             </button>
 
@@ -383,40 +415,20 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
                     </button>
                   </>
                 )}
-                {!isProctorOnly && (
-                  confirmRotateToken ? (
-                    <div className="inline-flex items-center gap-1.5 ml-1 pl-1.5 border-l border-slate-300">
-                      <span className="text-[11px] font-semibold text-amber-800">Rotasi?</span>
-                      <button
-                        type="button"
-                        disabled={rotatingToken}
-                        onClick={handleRotateToken}
-                        className="px-2 py-0.5 text-[11px] font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded cursor-pointer"
-                      >
-                        {rotatingToken ? '...' : 'Ya'}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={rotatingToken}
-                        onClick={() => setConfirmRotateToken(false)}
-                        className="px-1.5 py-0.5 text-[11px] font-medium text-slate-600 hover:text-slate-900 disabled:opacity-40 cursor-pointer"
-                      >
-                        Batal
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setConfirmRotateToken(true)}
-                      className="p-1 text-blue-700 hover:text-blue-900 hover:bg-blue-100/70 rounded ml-0.5 cursor-pointer"
-                      title="Acak / Rotate Token"
-                      aria-label="Acak / Rotate Token"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5" />
-                    </button>
-                  )
-                )}
               </div>
+            )}
+
+            {data && (
+              <button
+                type="button"
+                disabled={!activePkgId || qrLoading}
+                onClick={handleOpenQr}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-0 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                title="Tampilkan QR Code & link ruang soal paket ujian ini untuk dipindai siswa"
+              >
+                <QrCode className="w-3.5 h-3.5 shrink-0 text-blue-700" aria-hidden="true" />
+                <span>{qrLoading ? 'Memuat QR...' : 'Tampilkan QR'}</span>
+              </button>
             )}
 
             {!standaloneMode && (
@@ -1126,6 +1138,127 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowTokenModal(false)}
+                className="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Package QR Code Modal */}
+      {qrModalData && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setQrModalData(null);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`QR Code ${qrModalData.title}`}
+            className="bg-white border border-slate-200 rounded-xl w-full max-w-md p-4 sm:p-5 max-h-[92vh] overflow-y-auto shadow-xl"
+          >
+            <div className="flex items-start justify-between gap-3 mb-2.5">
+              <div className="min-w-0">
+                <p className="text-[11px] text-slate-500">
+                  {qrModalData.subjectName} · Kelas {qrModalData.className}
+                  {qrModalData.examDate ? ` · ${qrModalData.examDate}` : ''}
+                </p>
+                <h3 className="font-display text-sm sm:text-base font-bold text-slate-900 mt-0.5 truncate">
+                  {qrModalData.title}
+                </h3>
+                {(qrModalData.teacherName || qrModalData.proctorName) && (
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    {qrModalData.teacherName ? `Guru: ${qrModalData.teacherName}` : ''}
+                    {qrModalData.teacherName && qrModalData.proctorName ? ' · ' : ''}
+                    {qrModalData.proctorName ? `Pengawas: ${qrModalData.proctorName}` : ''}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setQrModalData(null)}
+                className="p-1 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 cursor-pointer shrink-0"
+                aria-label="Tutup modal QR Code"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {!qrModalData.isActive && (
+              <div className="mb-3 px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg text-[11px] text-amber-800">
+                Paket ujian ini sedang nonaktif. Siswa baru bisa masuk setelah paket diaktifkan di menu Paket Ujian.
+              </div>
+            )}
+
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex flex-col items-center">
+              <img
+                src={qrModalData.qrDataUrl}
+                alt={`QR Code untuk ${qrModalData.title}`}
+                className="w-44 h-44 rounded-lg bg-white p-1.5 border border-slate-200"
+                referrerPolicy="no-referrer"
+              />
+
+              <div className="mt-2.5 w-full bg-white border border-slate-200 rounded-lg px-3.5 py-2 flex items-center justify-between gap-2.5">
+                <div>
+                  <div className="text-[10px] font-medium text-slate-500">Token Ujian (Ketik Manual)</div>
+                  <div className="font-mono text-xl font-bold tracking-widest text-slate-900 tabular-nums">
+                    {qrModalData.currentToken}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleCopyQrValue(qrModalData.currentToken, 'token')}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {copiedQrField === 'token' ? (
+                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
+                  {copiedQrField === 'token' ? 'Tersalin' : 'Salin Token'}
+                </button>
+              </div>
+
+              <p className="text-[11px] font-semibold text-slate-800 mt-2 text-center">
+                Pindai QR untuk Membuka Langsung Ruang Soal Siswa
+              </p>
+              <p className="text-[11px] text-slate-500 text-center mt-0.5 leading-snug">
+                Token terisi otomatis setelah pindai QR. Siswa cukup memasukkan NIS dan PIN Semester.
+              </p>
+            </div>
+
+            <div className="mt-3 space-y-1.5">
+              <div className="text-[11px] font-semibold text-slate-600">Link Langsung Ruang Soal Siswa</div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  readOnly
+                  value={qrModalData.studentExamUrl}
+                  className="flex-1 px-2.5 py-1.5 text-[11px] font-mono bg-slate-50 border border-slate-200 rounded-lg text-slate-700 truncate"
+                />
+                <button
+                  type="button"
+                  onClick={() => handleCopyQrValue(qrModalData.studentExamUrl, 'link')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {copiedQrField === 'link' ? (
+                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
+                  {copiedQrField === 'link' ? 'Tersalin' : 'Salin Link'}
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-4 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setQrModalData(null)}
                 className="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
               >
                 Tutup
