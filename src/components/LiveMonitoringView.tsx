@@ -382,12 +382,11 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowToken((prev) => !prev)}
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[11px] font-semibold text-blue-700 hover:bg-blue-100/70 rounded transition-colors cursor-pointer"
+                  className="p-1 text-blue-700 hover:bg-blue-100/70 rounded transition-colors cursor-pointer"
                   title={showToken ? 'Sembunyikan token ujian' : 'Tampilkan token ujian'}
                   aria-label={showToken ? 'Sembunyikan token ujian' : 'Tampilkan token ujian'}
                 >
                   {showToken ? <EyeOff className="w-3.5 h-3.5 shrink-0" /> : <Eye className="w-3.5 h-3.5 shrink-0" />}
-                  <span>{showToken ? 'Tutup' : 'Tampilkan'}</span>
                 </button>
                 {showToken && (
                   <>
