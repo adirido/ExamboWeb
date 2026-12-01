@@ -355,30 +355,49 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
             </select>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 sm:gap-1.5 w-full xl:w-auto max-w-full min-w-0 xl:shrink-0">
-            <button
-              type="button"
-              disabled={!activePkgId || refreshing}
-              onClick={handleManualRefresh}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-0 px-2.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg whitespace-nowrap cursor-pointer"
-              title={
-                lastSyncedAt
-                  ? `Klik untuk menyegarkan data monitoring sekarang (terakhir diperbarui pukul ${formatTime(lastSyncedAt)})`
-                  : 'Segarkan data monitoring'
-              }
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-blue-700' : 'text-slate-600'}`} />
-              <span>
-                {lastSyncedAt ? (
-                  <>
-                    Segarkan <span className="text-slate-400">·</span>{' '}
-                    <span className="font-mono tabular-nums">{formatTime(lastSyncedAt)}</span>
-                  </>
-                ) : (
-                  'Segarkan'
-                )}
+          <div className="flex flex-wrap items-end gap-2 sm:gap-1.5 w-full xl:w-auto max-w-full min-w-0 xl:shrink-0">
+            <div className="relative group flex flex-col gap-1">
+              <span className="text-[11px] font-semibold text-slate-600">
+                Refresh Data Manual
               </span>
-            </button>
+              <button
+                type="button"
+                disabled={!activePkgId || refreshing}
+                onClick={handleManualRefresh}
+                aria-describedby="monitoring-refresh-tooltip"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-0 px-2.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg whitespace-nowrap cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-blue-700' : 'text-slate-600'}`} />
+                <span>
+                  {lastSyncedAt ? (
+                    <>
+                      Segarkan <span className="text-slate-400">·</span>{' '}
+                      <span className="font-mono tabular-nums">{formatTime(lastSyncedAt)}</span>
+                    </>
+                  ) : (
+                    'Segarkan'
+                  )}
+                </span>
+              </button>
+
+              <div
+                id="monitoring-refresh-tooltip"
+                role="tooltip"
+                className="pointer-events-none opacity-0 invisible group-hover:opacity-100 group-hover:visible group-focus-within:opacity-100 group-focus-within:visible transition-all duration-150 absolute left-0 sm:left-1/2 sm:-translate-x-1/2 top-full mt-2 z-30 w-64 sm:w-72 rounded-xl bg-slate-900 text-white p-3 shadow-xl border border-slate-700 text-left"
+              >
+                <div className="text-[11px] font-bold text-emerald-300">
+                  Auto-update tiap 5 detik &amp; instan
+                </div>
+                <p className="text-[11px] text-slate-200 leading-relaxed mt-1">
+                  Data otomatis diperbarui setiap <strong className="text-white">5 detik</strong> dan langsung instan saat ada pelanggaran atau siswa selesai. Klik tombol ini jika ingin menyegarkan secara manual sekarang.
+                </p>
+                {lastSyncedAt && (
+                  <div className="mt-1.5 pt-1.5 border-t border-slate-700/80 text-[10px] font-mono text-slate-300 tabular-nums">
+                    Terakhir sinkron: {formatTime(lastSyncedAt)}
+                  </div>
+                )}
+              </div>
+            </div>
 
             {data && (
               <div className="flex flex-wrap items-center gap-1.5 max-w-full min-w-0 px-3 py-1.5 min-h-[38px] sm:min-h-0 bg-slate-100 rounded-lg text-xs">
