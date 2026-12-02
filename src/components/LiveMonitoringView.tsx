@@ -20,6 +20,7 @@ import {
   Maximize2,
   ExternalLink,
   QrCode,
+  Power,
 } from 'lucide-react';
 import { teacherApi } from '../api';
 import { isSupabaseMode } from '../lib/supabase';
@@ -76,6 +77,7 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
   const activePkg = packages.find((p) => p.id === activePkgId) || null;
   const [data, setData] = useState<MonitoringPayload | null>(null);
   const isProctorOnly = (data?.package.accessRole || activePkg?.access_role) === 'PROCTOR';
+  const isPkgActive = data ? Boolean(data.package.isActive) : activePkg?.is_active === 1;
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
@@ -149,6 +151,14 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
       clearInterval(tickInterval);
     };
   }, [activePkgId]);
+
+  useEffect(() => {
+    if (!isPkgActive) {
+      setShowToken(false);
+      setShowTokenModal(false);
+      setQrModalData(null);
+    }
+  }, [isPkgActive]);
 
   // Real-time WebSocket / Supabase Realtime subscription
   useEffect(() => {
@@ -242,7 +252,7 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
   }
 
   async function handleOpenQr() {
-    if (!activePkgId || qrLoading) return;
+    if (!activePkgId || qrLoading || !isPkgActive) return;
     setQrLoading(true);
     try {
       const portalBaseUrl = `${window.location.origin}${window.location.pathname}`;
@@ -270,7 +280,7 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
 
   async function handleCopyExamToken() {
     const code = data?.package.currentToken;
-    if (!code) return;
+    if (!code || !isPkgActive) return;
     try {
       await navigator.clipboard.writeText(code);
       setCopiedToken(true);
@@ -328,12 +338,25 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
             Pantau progres pengerjaan, buka kunci pelanggaran, izinkan ganti perangkat, tambah waktu, atau selesaikan sesi siswa secara langsung.
           </p>
           {data && (
-            <p className="text-[11px] text-slate-500 mt-1">
-              Guru Mapel: <strong className="text-slate-700">{data.package.teacherName || '-'}</strong>
-              <span className="mx-1.5" aria-hidden="true">·</span>
-              Pengawas: <strong className="text-slate-700">{data.package.proctorName || 'Belum ditugaskan'}</strong>
+            <p className="text-[11px] text-slate-500 mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+              <span>
+                Guru Mapel: <strong className="text-slate-700">{data.package.teacherName || '-'}</strong>
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                Pengawas: <strong className="text-slate-700">{data.package.proctorName || 'Belum ditugaskan'}</strong>
+              </span>
+              <span aria-hidden="true">·</span>
+              <span
+                className={`inline-flex items-center gap-1 font-semibold ${
+                  isPkgActive ? 'text-emerald-700' : 'text-amber-700'
+                }`}
+              >
+                <Power className="w-3 h-3 shrink-0" aria-hidden="true" />
+                {isPkgActive ? 'Paket Aktif' : 'Paket Nonaktif'}
+              </span>
               {isProctorOnly && (
-                <span className="ml-2 font-semibold text-blue-700">· Mode Tugas Mengawas</span>
+                <span className="font-semibold text-blue-700">· Mode Tugas Mengawas</span>
               )}
             </p>
           )}
@@ -403,21 +426,47 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
             </div>
 
             {data && (
-              <div className="flex flex-wrap items-center gap-1.5 max-w-full min-w-0 px-3 py-1.5 min-h-[38px] sm:min-h-0 bg-slate-100 rounded-lg text-xs">
+              <div
+                title={
+                  !isPkgActive
+                    ? 'Aktifkan paket ujian terlebih dahulu untuk melihat token'
+                    : undefined
+                }
+                className={`flex flex-wrap items-center gap-1.5 max-w-full min-w-0 px-3 py-1.5 min-h-[38px] sm:min-h-0 bg-slate-100 rounded-lg text-xs transition-opacity ${
+                  !isPkgActive ? 'opacity-60 cursor-not-allowed' : ''
+                }`}
+              >
                 <span className="text-slate-500">Token:</span>
                 <span className="font-mono font-bold text-slate-900 tracking-wider tabular-nums min-w-[56px] text-center">
-                  {showToken ? data.package.currentToken : '••••••'}
+                  {isPkgActive && showToken ? data.package.currentToken : '••••••'}
                 </span>
                 <button
                   type="button"
+                  disabled={!isPkgActive}
                   onClick={() => setShowToken((prev) => !prev)}
-                  className="p-1 text-blue-700 hover:bg-blue-100/70 rounded transition-colors cursor-pointer"
-                  title={showToken ? 'Sembunyikan token ujian' : 'Tampilkan token ujian'}
-                  aria-label={showToken ? 'Sembunyikan token ujian' : 'Tampilkan token ujian'}
+                  className="p-1 text-blue-700 hover:bg-blue-100/70 disabled:text-slate-400 disabled:hover:bg-transparent disabled:pointer-events-none rounded transition-colors cursor-pointer"
+                  title={
+                    !isPkgActive
+                      ? 'Aktifkan paket ujian terlebih dahulu untuk melihat token'
+                      : showToken
+                        ? 'Sembunyikan token ujian'
+                        : 'Tampilkan token ujian'
+                  }
+                  aria-label={
+                    !isPkgActive
+                      ? 'Token nonaktif karena paket ujian belum diaktifkan'
+                      : showToken
+                        ? 'Sembunyikan token ujian'
+                        : 'Tampilkan token ujian'
+                  }
                 >
-                  {showToken ? <EyeOff className="w-3.5 h-3.5 shrink-0" /> : <Eye className="w-3.5 h-3.5 shrink-0" />}
+                  {isPkgActive && showToken ? (
+                    <EyeOff className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <Eye className="w-3.5 h-3.5 shrink-0" />
+                  )}
                 </button>
-                {showToken && (
+                {isPkgActive && showToken && (
                   <>
                     <button
                       type="button"
@@ -447,16 +496,29 @@ export const LiveMonitoringView: React.FC<LiveMonitoringViewProps> = ({
             )}
 
             {data && (
-              <button
-                type="button"
-                disabled={!activePkgId || qrLoading}
-                onClick={handleOpenQr}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-0 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                title="Tampilkan QR Code & link ruang soal paket ujian ini untuk dipindai siswa"
+              <span
+                title={
+                  isPkgActive
+                    ? 'Tampilkan QR Code & link ruang soal paket ujian ini untuk dipindai siswa'
+                    : 'Aktifkan paket ujian terlebih dahulu untuk menampilkan QR Code'
+                }
+                className={!isPkgActive ? 'cursor-not-allowed' : ''}
               >
-                <QrCode className="w-3.5 h-3.5 shrink-0 text-blue-700" aria-hidden="true" />
-                <span>{qrLoading ? 'Memuat QR...' : 'Tampilkan QR'}</span>
-              </button>
+                <button
+                  type="button"
+                  disabled={!activePkgId || qrLoading || !isPkgActive}
+                  onClick={handleOpenQr}
+                  aria-label={
+                    isPkgActive
+                      ? 'Tampilkan QR Code paket ujian'
+                      : 'Tampilkan QR nonaktif karena paket ujian belum diaktifkan'
+                  }
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-0 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 disabled:opacity-50 disabled:pointer-events-none rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <QrCode className="w-3.5 h-3.5 shrink-0 text-blue-700" aria-hidden="true" />
+                  <span>{qrLoading ? 'Memuat QR...' : 'Tampilkan QR'}</span>
+                </button>
+              </span>
             )}
 
             {!standaloneMode && (
